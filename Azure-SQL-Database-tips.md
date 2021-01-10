@@ -225,17 +225,20 @@ ALTER DATABASE CURRENT SET AUTO_SHRINK OFF;
 Avoid this pattern in physical database design, particularly for clustered btree indexes. To increase page density and release space, rebuild indexes.
 
 ```tsql
--- Determine average page density for an index. Replace [object_id] and [index_id] placeholders with actual values from the details column
+-- Determine average page density for an index.
+-- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
-       ips.avg_page_space_used_in_percent
+       ips.avg_page_space_used_in_percent,
+       ips.page_count
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object_id], [index_id], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
-ips.index_id = i.index_id;
+ips.index_id = i.index_id
+ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%
 -- set FILLFACTOR to 80 if significant new data is being added, or if the values in the uniqueidentifier index leading column change frequently
@@ -283,17 +286,19 @@ Note that data file shrink is a long-running and resource intensive process that
 Prior to shrinking, if page density is low (below 70%), rebuild indexes.
 
 ```tsql
--- Determine average page density for an index. Replace [object_id] and [index_id] placeholders with actual values
+-- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
-       ips.avg_page_space_used_in_percent
+       ips.avg_page_space_used_in_percent,
+       ips.page_count
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object_id], [index_id], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
-ips.index_id = i.index_id;
+ips.index_id = i.index_id
+ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%
 ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON, RESUMABLE = ON, MAXDOP = 8);
@@ -318,17 +323,19 @@ Note that data file shrink is a long-running and resource intensive process that
 Prior to shrinking, if page density is low (below 70%), rebuild indexes.
 
 ```tsql
--- Determine average page density for an index. Replace [object_id] and [index_id] placeholders with actual values
+-- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
-       ips.avg_page_space_used_in_percent
+       ips.avg_page_space_used_in_percent,
+       ips.page_count
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object_id], [index_id], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
-ips.index_id = i.index_id;
+ips.index_id = i.index_id
+ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%
 ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON, RESUMABLE = ON, MAXDOP = 8);
@@ -382,7 +389,8 @@ If the data in `details` is for a sufficiently long period during which all crit
 
 In the following example of data in the `details` column, the suggested data compression is `ROW` for the first 5 partitions, and `PAGE` for the last 5 partitions of the `orders` table. The type of the index (clustered or nonclustered) and the total size of all partitions in the referenced range are included.
 
-`schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 6-10, partition range size (MB): 17,802.98, present compression type: NONE, suggested compression type: ROW`<br>`schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 1-5, partition range size (MB): 37,427.57, present compression type: NONE, suggested compression type: PAGE`
+`schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 6-10, partition range size (MB): 17,802.98, present compression type: NONE, suggested compression type: ROW`
+`schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 1-5, partition range size (MB): 37,427.57, present compression type: NONE, suggested compression type: PAGE`
 
 ROW compression adds minimal CPU utilization while providing substantial storage and memory savings. For most workloads, ROW compression should be enabled by default for new tables and indexes. PAGE compression adds higher CPU utilization, but also provides higher storage and memory savings.
 
@@ -446,7 +454,7 @@ This tip is produced on readable secondary replicas using Premium or Business Cr
 
 Workload group defines resource governance limits for a single database, or for a database in an elastic pool.
 
-If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with higher data IOPS limit.
+If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with a higher data IOPS limit.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -462,7 +470,7 @@ If workload performance for this database is insufficient and `PAGEIOLATCH*` wai
 
 Workload group defines resource governance limits for a single database, or for a database in an elastic pool.
 
-If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with higher data IOPS limit.
+If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with a higher data IOPS limit.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -478,7 +486,7 @@ If workload performance for this database is insufficient and `PAGEIOLATCH*` wai
 
 Resource pool defines resource governance limits for an elastic pool.
 
-If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
+If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with a higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
 
 [Resource limits for elastic pools using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-elastic-pools)
 
@@ -494,7 +502,7 @@ If workload performance for one or more databases in this elastic pool is insuff
 
 Resource pool defines resource governance limits for an elastic pool.
 
-If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
+If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with a higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
 
 [Resource limits for elastic pools using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-elastic-pools)
 
@@ -518,9 +526,9 @@ Review application patterns to avoid long-running transactions, and make sure to
 
 ### tip_id: 1280
 
-**Paused resumable index maintenance operations found**. Paused resumable index operations will be aborted automatically after a period of time configured by the `PAUSED_RESUMABLE_INDEX_ABORT_DURATION_MINUTES` database-scoped configuration.
+**Paused resumable index maintenance operations found**. Paused resumable index operations will be aborted automatically after a period of time specified by the `PAUSED_RESUMABLE_INDEX_ABORT_DURATION_MINUTES` database-scoped configuration.
 
-Either resume these index operations, or, if not planning to resume, abort them explicitly to avoid unnecessary performance impact on the DML operations affecting the indexes between now and the time when auto-abort occurs.
+Either resume these index operations, or, if not planning to resume, abort them explicitly to avoid unnecessary performance impact on the DML operations changing these indexes between now and the time when auto-abort occurs.
 
 ```tsql
 ALTER INDEX [index_name] ON [schema_name].[object_name] RESUME; -- change schema, object, and index names
@@ -555,7 +563,7 @@ To improve tip accuracy, obtain this result while a representative workload is r
 
 If a geo-replication link becomes unhealthy during high write load on the primary geo-replica, then the service objective of the secondary geo-replica may need to be increased to sustain data propagation rate.
 
-For a recently created geo-replica, the SEEDING replication state is expected. In all other cases, geo-replica replication state should be CATCH_UP.
+For a recently created geo-replica, the `SEEDING` replication state is expected. In all other cases, geo-replica replication state should be `CATCH_UP`.
 
 [Geo-replication](https://docs.microsoft.com/azure/azure-sql/database/active-geo-replication-overview)
 
@@ -565,7 +573,7 @@ For a recently created geo-replica, the SEEDING replication state is expected. I
 
 ### tip_id: 1310
 
-**Last partitions are not empty** for some partitioned tables. If the very last partition is not empty, and will be split to create a new partition for new data, the split operation will be slow and resource-intensive.
+**Last partitions are not empty** for some partitioned tables. If the very last partition is not empty, and needs to be split to create a new partition for new data, the split operation will be slow and resource-intensive.
 
 If new partitions are periodically added to accommodate new data, make sure to keep a buffer of several empty partitions at the end of the partition list.
 
@@ -605,9 +613,13 @@ Additionally, each query is ranked by its consumption of the following resources
 
 Lower rank numbers mean higher rank, e.g. the highest CPU consuming query has *cpu time* rank 1.
 
+In the following example, the query with hash `0x5F9043DBAAEBB1FF` is the top consumer of `tempdb` space (`tempdb used rank: 1`), has two associated `query_id` values (`66` and one more), and three associated `plan_id` values (`36` and two more). It successfully executed `31615` times in the time interval. Most waits (~77.4%) were on CPU.
+
+`query hash: 0x5F9043DBAAEBB1FF, query_id: 66 (+1), plan_id: 36 (+2), CPU time rank: 4, duration rank: 32, executions rank: 50, logical IO reads rank: 6, physical IO reads rank: 5, max used memory rank: 79, log bytes used rank: 48, tempdb used rank: 1, parallelism rank: 50, executions: (regular: 31615, aborted: 0, exception: 0), weighted wait categories: CPU (0.774) | Latch (0.137) | Memory (0.057) | Unknown (0.028) | Preemptive (0.002) | Buffer IO (0.002)`
+
 To change the number of top ranked queries included for each resource type, change the `@QueryStoreTopQueryCount` variable.
 
-By default, the script looks at the Query Store data for the last hour. You can change the `@QueryStoreIntervalMinutes` variable to look at shorter or longer intervals. To look at a specific time interval in the past, set the `@QueryStoreCustomTimeStart` and `@QueryStoreCustomTimeEnd` variables. Note that this tip may not appear if the specified interval is shorter than the configured Query Store interval length.
+By default, the time interval used is the last hour. You can change the `@QueryStoreIntervalMinutes` variable to look at shorter or longer intervals. To look at a specific time interval in the past, set the `@QueryStoreCustomTimeStart` and `@QueryStoreCustomTimeEnd` variables. Note that this tip may not appear if the specified interval is shorter than the configured Query Store resource statistics interval length.
 
 Depending on the nature of the performance issue, focus on the queries ranked high for the relevant resource type. For example, if troubleshooting high `tempdb` space consumption, look at the `tempdb used` rank.
 
@@ -627,7 +639,7 @@ INNER JOIN sys.query_store_query_text AS qt
 ON q.query_text_id = qt.query_text_id
 INNER JOIN sys.query_store_plan AS p
 ON q.query_id = p.query_id
-WHERE query_hash = 0xBAAA461A6C93EA88 -- replace query hash with actual value
+WHERE query_hash = 0xBAAA461A6C93EA88 -- replace query hash with the actual value
 ORDER BY query_id, plan_id; 
 ```
 
@@ -647,7 +659,7 @@ ORDER BY query_id, plan_id;
 
 In the Premium and Business Critical service tiers, `tempdb` shares local SSD space with user databases. Large `tempdb` allocated space can prevent user database growth and cause out-of-space errors.
 
-As an emergency measure, you can reset `tempdb` allocated space to its initial small value by failing over the database or elastic pool using linked PowerShell cmdlets. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool.
+As an emergency measure, you can reset `tempdb` allocated space to its initial small value by failing over the database or elastic pool using PowerShell cmdlets linked below. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -665,7 +677,7 @@ As an emergency measure, you can reset `tempdb` allocated space to its initial s
 
 **Storage space used in `tempdb` data files is close to maximum `tempdb` data size**. The `details` column provides `tempdb` allocated and used data sizes. Continuing growth of space used may cause `tempdb` out-of-space errors. If additional `tempdb` space is needed, consider scaling to a service objective that provides a larger `tempdb`.
 
-As an emergency measure, you can reduce `tempdb` used size to its initial small value by failing over the database or elastic pool using linked PowerShell cmdlets. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool.
+As an emergency measure, you can reduce `tempdb` used size to its initial small value by failing over the database or elastic pool using PowerShell cmdlets linked below. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -681,9 +693,9 @@ As an emergency measure, you can reduce `tempdb` used size to its initial small 
 
 ### tip_id: 1350
 
-**Storage space allocated for `tempdb` log file is close to maximum `tempdb` log size**. The `details` column provides `tempdb` allocated and maximum log sizes. This may be caused by a long-running transaction modifying data in a temporary table, or using `tempdb` for internal storage.
+**Storage space allocated for `tempdb` log file is close to maximum `tempdb` log size**. The `details` column provides `tempdb` allocated and maximum transaction log sizes. This may be caused by a long-running transaction modifying data in a temporary table, or using `tempdb` for internal storage.
 
-As an emergency measure, you can reset `tempdb` allocated log size to its initial small value by failing over the database or elastic pool using linked PowerShell cmdlets. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool. Alternatively, you can kill the sessions with long-running transactions in `tempdb`.<br><br>`
+As an emergency measure, you can reset `tempdb` allocated log size to its initial small value by failing over the database or elastic pool using PowerShell cmdlets linked below. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool. Alternatively, you can kill the sessions with long-running transactions in `tempdb`.
 
 ```tsql
 -- Transactions in tempdb sorted by duration

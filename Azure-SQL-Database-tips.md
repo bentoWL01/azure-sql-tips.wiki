@@ -665,7 +665,7 @@ Blog articles by Kendra Little:
 
 ### tip_id: 1320
 
-To help in performance investigations, **top queries** for a time interval are summarized in the `details` column. This tip is informational in nature, and is produced when *any* queries have executed in the time interval.
+To help in performance investigations, **top queries** for a time interval are summarized in the `details` column. This tip is informational in nature, and is produced when *any* queries have executed in the time interval. On idle databases, top queries may include the queries executed by the `get-sqldb-tips.sql` script itself.
 
 For each query, identified by its `query_hash` value, `query_id`, `plan_id`, the number of query executions by execution type (regular, aborted, exception) and weighted wait categories are included in `details`.
 

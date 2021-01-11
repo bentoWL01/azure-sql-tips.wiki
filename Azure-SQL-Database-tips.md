@@ -431,8 +431,10 @@ If the data in `details` is for a sufficiently long period during which all crit
 
 In the following example of data in the `details` column, the suggested data compression is `ROW` for the first 5 partitions, and `PAGE` for the last 5 partitions of the `orders` table. The type of the index (clustered or nonclustered) and the total size of all partitions in the referenced range are included.
 
-`schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 6-10, partition range size (MB): 17,802.98, present compression type: NONE, suggested compression type: ROW`
-`schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 1-5, partition range size (MB): 37,427.57, present compression type: NONE, suggested compression type: PAGE`
+```properties
+schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 6-10, partition range size (MB): 17,802.98, present compression type: NONE, suggested compression type: ROW
+schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 1-5, partition range size (MB): 37,427.57, present compression type: NONE, suggested compression type: PAGE
+```
 
 ROW compression adds minimal CPU utilization while providing substantial storage and memory savings. For most workloads, ROW compression should be enabled by default for new tables and indexes. PAGE compression adds higher CPU utilization, but also provides higher storage and memory savings.
 
@@ -494,7 +496,7 @@ Common causes of a large redo queue are CPU and/or IO resource contention on the
 
 Tune/reduce workload on the secondary replica to use less resources, and/or increase database service objective. Avoid DDL operations such as schema changes on the primary replica while there are long-running queries executing on the secondary replica.
 
-This tip is produced on readable secondary replicas using Premium or Business Critical service tier only.
+This tip is produced only on readable secondary replicas, including non-Hyperscale read scale-out replicas and geo-replicas.
 
 [Monitoring and troubleshooting read-only replicas](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out#monitoring-and-troubleshooting-read-only-replicas)
 
@@ -683,7 +685,9 @@ Lower rank numbers mean higher rank, e.g. the highest CPU consuming query has *c
 
 In the following example, the query with hash `0x5F9043DBAAEBB1FF` is the top consumer of `tempdb` space (`tempdb used rank: 1`), has two associated `query_id` values (`66` and one more), and three associated `plan_id` values (`36` and two more). It successfully executed `31615` times in the time interval. Most waits (~77.4%) were on CPU.
 
-`query hash: 0x5F9043DBAAEBB1FF, query_id: 66 (+1), plan_id: 36 (+2), CPU time rank: 4, duration rank: 32, executions rank: 50, logical IO reads rank: 6, physical IO reads rank: 5, max used memory rank: 79, log bytes used rank: 48, tempdb used rank: 1, parallelism rank: 50, executions: (regular: 31615, aborted: 0, exception: 0), weighted wait categories: CPU (0.774) | Latch (0.137) | Memory (0.057) | Unknown (0.028) | Preemptive (0.002) | Buffer IO (0.002)`
+```properties
+query hash: 0x5F9043DBAAEBB1FF, query_id: 66 (+1), plan_id: 36 (+2), CPU time rank: 4, duration rank: 32, executions rank: 50, logical IO reads rank: 6, physical IO reads rank: 5, max used memory rank: 79, log bytes used rank: 48, tempdb used rank: 1, parallelism rank: 50, executions: (regular: 31615, aborted: 0, exception: 0), weighted wait categories: CPU (0.774) | Latch (0.137) | Memory (0.057) | Unknown (0.028) | Preemptive (0.002) | Buffer IO (0.002)
+```
 
 To change the number of top ranked queries included for each resource type, change the `@QueryStoreTopQueryCount` variable.
 

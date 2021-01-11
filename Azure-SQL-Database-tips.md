@@ -698,21 +698,61 @@ Depending on the nature of the performance issue, focus on the queries ranked hi
 For further investigations, use Query Performance Insight in Azure portal, Query Store reports in SSMS, or query `sys.query_store_*` views directly. When there are multiple `query_id` values for a given `query_hash` value, use the query below to see all `query_id` and `plan_id` values, and the SQL text for each query.
 
 ```tsql
--- Return query and plan details for a given query_hash value from the details column for further investigation
+-- Return query/plan runtime statistics in the specified interval for a given query_hash value from the details column for further investigation
+DECLARE @QueryHash binary(8) = 0x113AAAF159577E8C; -- replace query hash with the actual value from details
+DECLARE @QueryStoreIntervalMinutes int = 60;
+DECLARE @QueryStoreCustomTimeStart datetimeoffset -- = '2021-01-01 00:01 +00:00';
+DECLARE @QueryStoreCustomTimeEnd datetimeoffset -- = '2021-12-31 23:59 +00:00';
+
 SELECT q.query_id,
        q.context_settings_id,
        qt.query_sql_text,
        OBJECT_SCHEMA_NAME(q.object_id) AS schema_name,
        OBJECT_NAME(q.object_id) AS object_name,
        p.plan_id,
-       TRY_CAST(p.query_plan AS xml) AS query_plan
+       TRY_CAST(p.query_plan AS xml) AS query_plan,
+       SUM(IIF(rs.execution_type_desc = 'Regular', rs.count_executions, 0)) AS count_regular_executions,
+       SUM(IIF(rs.execution_type_desc = 'Aborted', rs.count_executions, 0)) AS count_aborted_executions,
+       SUM(IIF(rs.execution_type_desc = 'Exception', rs.count_executions, 0)) AS count_exception_executions,
+       SUM(rs.avg_cpu_time * rs.count_executions) / SUM(rs.count_executions) AS avg_cpu_time,
+       SUM(rs.avg_duration * rs.count_executions) / SUM(rs.count_executions) AS avg_duration,
+       SUM(rs.avg_logical_io_reads * rs.count_executions) / SUM(rs.count_executions) AS avg_logical_io_reads,
+       SUM(rs.avg_physical_io_reads * rs.count_executions) / SUM(rs.count_executions) AS avg_physical_io_reads,
+       SUM(rs.avg_query_max_used_memory * rs.count_executions) / SUM(rs.count_executions) AS avg_query_max_used_memory,
+       SUM(rs.avg_log_bytes_used * rs.count_executions) / SUM(rs.count_executions) AS avg_log_bytes_used,
+       SUM(rs.avg_tempdb_space_used * rs.count_executions) / SUM(rs.count_executions) AS avg_tempdb_space_used,
+       SUM(rs.avg_dop * rs.count_executions) / SUM(rs.count_executions) AS avg_dop
 FROM sys.query_store_query AS q
 INNER JOIN sys.query_store_query_text AS qt
 ON q.query_text_id = qt.query_text_id
 INNER JOIN sys.query_store_plan AS p
 ON q.query_id = p.query_id
-WHERE query_hash = 0xBAAA461A6C93EA88 -- replace query hash with the actual value
-ORDER BY query_id, plan_id; 
+INNER JOIN sys.query_store_runtime_stats AS rs
+ON p.plan_id = rs.plan_id
+INNER JOIN sys.query_store_runtime_stats_interval AS rsi
+ON rs.runtime_stats_interval_id = rsi.runtime_stats_interval_id
+WHERE q.query_hash = @QueryHash
+      AND
+      rsi.start_time >= IIF(
+                           (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                           DATEADD(minute, -@QueryStoreIntervalMinutes, SYSDATETIMEOFFSET()),
+                           @QueryStoreCustomTimeStart
+                           )
+      AND
+      rsi.start_time <= IIF(
+                           (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                           SYSDATETIMEOFFSET(),
+                           @QueryStoreCustomTimeEnd
+                           )
+GROUP BY q.query_hash,
+         q.query_id,
+         q.context_settings_id,
+         q.object_id,
+         qt.query_sql_text,
+         p.plan_id,
+         p.query_plan
+ORDER BY query_id, plan_id
+OPTION (RECOMPILE);
 ```
 
 [Query Performance Insight for Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/query-performance-insight-use)

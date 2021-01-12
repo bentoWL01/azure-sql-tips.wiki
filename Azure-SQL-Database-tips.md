@@ -30,7 +30,7 @@ This script can be executed on either primary or readable secondary replica of a
 
 ## Example
 
-In this example, there are six tips returned by the script. For most tips, there is additional information in the `details` column.
+In this example, there are seven tips returned by the script. For most tips, there is additional information in the `details` column.
 
 [[/images/tips-example-1.png]]
 
@@ -686,7 +686,7 @@ Lower rank numbers mean higher rank, e.g. the highest CPU consuming query has *c
 In the following example, the query with hash `0x5F9043DBAAEBB1FF` is the top consumer of `tempdb` space (`tempdb used rank: 1`), has two associated `query_id` values (`66` and one more), and three associated `plan_id` values (`36` and two more). It successfully executed `31615` times in the time interval. Most waits (~77.4%) were on CPU.
 
 ```properties
-query hash: 0x5F9043DBAAEBB1FF, query_id: 66 (+1), plan_id: 36 (+2), CPU time rank: 4, duration rank: 32, executions rank: 50, logical IO reads rank: 6, physical IO reads rank: 5, max used memory rank: 79, log bytes used rank: 48, tempdb used rank: 1, parallelism rank: 50, executions: (regular: 31615, aborted: 0, exception: 0), weighted wait categories: CPU (0.774) | Latch (0.137) | Memory (0.057) | Unknown (0.028) | Preemptive (0.002) | Buffer IO (0.002)
+query hash: 0x5F9043DBAAEBB1FF, query_id: 66 (+1), plan_id: 36 (+2), executions: (regular: 31615, aborted: 0, exception: 0), CPU time rank: 4, duration rank: 32, executions rank: 50, logical IO reads rank: 6, physical IO reads rank: 5, max used memory rank: 79, log bytes used rank: 48, tempdb used rank: 1, parallelism rank: 50, weighted wait categories: CPU (0.774) | Latch (0.137) | Memory (0.057) | Unknown (0.028) | Preemptive (0.002) | Buffer IO (0.002)
 ```
 
 To change the number of top ranked queries included for each resource type, change the `@QueryStoreTopQueryCount` variable.

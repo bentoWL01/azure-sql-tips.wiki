@@ -54,6 +54,33 @@ CREATE USER tips FOR LOGIN tips;
 
 This code grants permissions equivalent to `VIEW SERVER STATE`, which is required to query system metadata views used in the script. The `##MS_ServerStateReader##` server role does not grant any additional permissions, specifically no permissions to read or modify database schema or data.
 
+The above permissions are sufficient to execute the script on any service tier. This is the recommended way to run the script.
+
+On single databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` permission on the database. That can be granted as follows:
+
+```tsql
+-- In the master database on an Azure SQL Database logical server  
+CREATE LOGIN tips WITH PASSWORD = 'strong-password-here';
+
+-- In the user database where tips are to be produced, on the same logical server  
+CREATE USER tips FOR LOGIN tips;
+GRANT VIEW DATABASE STATE TO tips;
+```
+
+Alternatively, using database-scoped authentication, i.e. without a server login in the `master` database:
+
+```tsql
+-- In the user database where tips are to be produced 
+
+-- Using SQL authentication
+CREATE USER tips WITH PASSWORD = 'strong-password-here';
+GRANT VIEW DATABASE STATE TO tips;
+
+-- Or, using Azure Active Directory (AAD) authentication
+CREATE USER [aad-principal@example.org] FROM EXTERNAL PROVIDER;
+GRANT VIEW DATABASE STATE TO [aad-principal@example.org];
+```
+
 # How it works
 
 Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.

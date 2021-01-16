@@ -91,7 +91,7 @@ The script is lightweight, does not query any user data, and usually executes wi
 
 ## Limitations
 
-The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. To execute the script in compatibility level 100, comment out or remove all `WITHIN GROUP` clauses. With that change, the data in the `details` column will not be sorted in any particular order.
+The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. For databases using compatibility level 100, we provide a different script, `get-sqldb-tips-100.sql`. When using this script, data in the `details` column is not sorted in any particular order because the `WITHIN GROUP` clause of `STRING_AGG()` function is not supported in compatibility level 100.
 
 # Contributions
 

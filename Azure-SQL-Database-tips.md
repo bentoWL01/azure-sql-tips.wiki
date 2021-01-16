@@ -4,7 +4,7 @@ This wiki page describes [get-sqldb-tips.sql](../../azure-sql-tips), a T-SQL scr
 
 The script works on all Azure SQL Database service tiers, including Basic, Standard, Premium, General Purpose, Business Critical, and Hyperscale. Both single databases and databases in elastic pools are supported.
 
-The script currently checks 42 conditions to produce tips. New tips are added based on our customer engagements and community feedback.
+The script checks over 40 conditions to produce tips. New tips are added based on our customer engagements and community feedback.
 
 After reading this wiki page, see [[FAQ]] for answers to common questions.
 
@@ -16,7 +16,7 @@ The result set will have the following columns:
 
 - `tip_id`: Unique numeric identifier for a tip.
 - `description`: Short description of a tip.
-- `confidence_percent`: Our degree of confidence that following the tip is worthwhile and will result in a net benefit. Tips with lower confidence may require additional analysis and testing in the context of a specific application and workload. In the right circumstances, even tips with a relatively low confidence can produce substantial benefits.
+- `confidence_percent`: Our degree of confidence that following the tip is worthwhile and will result in a net benefit. Tips with lower confidence may require additional analysis and testing in the context of a specific application and workload. In the right circumstances, even tips with a relatively low confidence can produce substantial benefits. This confidence value is constant for a tip, i.e. it applies to the tip definition and does not change from one execution of the script to the next.
 - `additional_info_url`: Pasting this URL into a browser window opens a detailed tip description on this wiki page. Alternatively, you can search this page for the numeric value in the `tip_id` column. Descriptions may include recommended actions, sample commands and queries, and an explanation for the data in the `details` column. There are also links to additional resources (documentation, blogs, etc.) that provide background information on the topic.
 - `details`: For most tips, this provides additional data to help you act on a tip. For example, this can be the list of top queries, or the list of tables/indexes that are data compression candidates. In SSMS and ADS, clicking on this column displays the data in a new window for easier reading.
 
@@ -54,7 +54,7 @@ CREATE USER tips FOR LOGIN tips;
 
 This code grants permissions equivalent to `VIEW SERVER STATE`, which is required to query system metadata views used in the script. The `##MS_ServerStateReader##` server role does not grant any additional permissions, specifically no permissions to read or modify database schema or data.
 
-The above permissions are sufficient to execute the script on any service tier. This is the recommended way to run the script.
+The above permissions are sufficient to execute the script on any service tier. This is the recommended way to run the script because it ensures that all potential tips are evaluated.
 
 On single databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` permission on the database. That can be granted as follows:
 
@@ -67,7 +67,7 @@ CREATE USER tips FOR LOGIN tips;
 GRANT VIEW DATABASE STATE TO tips;
 ```
 
-Alternatively, using database-scoped authentication, i.e. without a server login in the `master` database:
+Alternatively, using database-scoped authentication, i.e. without creating a server login in the `master` database:
 
 ```tsql
 -- In the user database where tips are to be produced 
@@ -80,6 +80,8 @@ GRANT VIEW DATABASE STATE TO tips;
 CREATE USER [aad-principal@example.org] FROM EXTERNAL PROVIDER;
 GRANT VIEW DATABASE STATE TO [aad-principal@example.org];
 ```
+
+For Basic, S0, and S1 single databases, and for any database in an elastic pool, `VIEW DATABASE STATE` is sufficient to produce only a few tips. In that case, the script will output a warning listing potential tips were skipped because of insufficient permissions.
 
 # How it works
 
@@ -161,7 +163,7 @@ ALTER DATABASE SCOPED CONFIGURATION FOR SECONDARY SET MAXDOP = 8;
 ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 150; -- check the first link for the latest compatibility level in Azure SQL Database
 ```
 
-[Alter database compatibility level](https://docs.microsoft.com/en-us/sql/t-sql/statements/alter-database-transact-sql-compatibility-level)
+[Alter database compatibility level](https://docs.microsoft.com/sql/t-sql/statements/alter-database-transact-sql-compatibility-level)
 
 [A/B testing](https://docs.microsoft.com/sql/relational-databases/performance/query-store-usage-scenarios#ab-testing)
 
@@ -175,7 +177,7 @@ ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 150; -- check the first link fo
 ALTER DATABASE CURRENT SET AUTO_CREATE_STATISTICS ON;
 ```
 
-[Statistics](https://docs.microsoft.com/en-us/sql/relational-databases/statistics/statistics)
+[Statistics](https://docs.microsoft.com/sql/relational-databases/statistics/statistics)
 
 <hr>
 
@@ -187,7 +189,7 @@ ALTER DATABASE CURRENT SET AUTO_CREATE_STATISTICS ON;
 ALTER DATABASE CURRENT SET AUTO_UPDATE_STATISTICS ON;
 ```
 
-[Statistics](https://docs.microsoft.com/en-us/sql/relational-databases/statistics/statistics)
+[Statistics](https://docs.microsoft.com/sql/relational-databases/statistics/statistics)
 
 <hr>
 
@@ -931,3 +933,23 @@ To reduce the likelihood of workload-impacting network events, configure the log
 If workload performance has been inadequate during that time, tune query workload to consume less CPU, or scale up to a service objective with more CPU capacity, or both. To find queries that have consumed the most CPU in a time interval, review [top queries](#tip_id-1320) for each database ranked high by *cpu time*.
 
 [What happens when database resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#what-happens-when-database-resource-limits-are-reached)
+
+<hr>
+
+### tip_id: 1400
+
+**Some statistics may be out of date**. This may cause poor query performance due to suboptimal query plans. The list of potentially out of date statistics on user objects and some system objects is included in the `details` column.
+
+Update statistics by executing `sp_updatestats`, `UPDATE STATISTICS`, or a database maintenance solution, and consider establishing a periodic maintenance procedure to keep statistics up to date.
+
+```tsql
+EXEC sys.sp_updatestats;
+```
+
+[Statistics](https://docs.microsoft.com/sql/relational-databases/statistics/statistics)
+
+[Update Statistics](https://docs.microsoft.com/sql/relational-databases/statistics/update-statistics)
+
+[sp_updatestats](https://docs.microsoft.com/sql/relational-databases/system-stored-procedures/sp-updatestats-transact-sql)
+
+[UPDATE STATISTICS](https://docs.microsoft.com/sql/t-sql/statements/update-statistics-transact-sql)

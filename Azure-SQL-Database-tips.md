@@ -953,3 +953,17 @@ EXEC sys.sp_updatestats;
 [sp_updatestats](https://docs.microsoft.com/sql/relational-databases/system-stored-procedures/sp-updatestats-transact-sql)
 
 [UPDATE STATISTICS](https://docs.microsoft.com/sql/t-sql/statements/update-statistics-transact-sql)
+
+<hr>
+
+### tip_id: 1410
+
+**Many tables do not have any indexes**. This tip appears when a substantial percentage of all tables in the database (excluding very small tables) do not have any indexes. This often causes poor query performance due to suboptimal data retrieval. The list of such tables is included in the `details` column.
+
+Review the linked Index Architecture and Design Guide to learn how to create efficient indexes. If the [Queries could benefit from indexes that do not currently exist](#tip_id-1210) tip also appears, derive new indexes from index definitions in the `details` column of that tip.
+
+[SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
+
+[Indexes](https://docs.microsoft.com/sql/relational-databases/indexes/indexes)
+
+[CREATE INDEX](https://docs.microsoft.com/sql/t-sql/statements/create-index-transact-sql)

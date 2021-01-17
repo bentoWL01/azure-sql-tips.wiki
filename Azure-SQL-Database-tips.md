@@ -960,7 +960,13 @@ EXEC sys.sp_updatestats;
 
 **Many tables do not have any indexes**. This tip appears when a substantial percentage of all tables in the database (excluding very small tables) do not have any indexes. This often causes poor query performance due to suboptimal data retrieval. The list of such tables is included in the `details` column.
 
-Review the linked Index Architecture and Design Guide to learn how to create efficient indexes. If the [Queries could benefit from indexes that do not currently exist](#tip_id-1210) tip also appears, derive new indexes from index definitions in the `details` column of that tip.
+You can enable the *CREATE INDEX* auto-tuning option for the database to have the system create missing indexes automatically to improve query performance in recent workloads that used these tables.
+
+If you prefer to create indexes manually, review the linked Index Architecture and Design Guide to learn how to create efficient indexes. If the [Queries could benefit from indexes that do not currently exist](#tip_id-1210) tip also appears, you can derive new indexes from index definitions in the `details` column of that tip.
+
+[Enable automatic tuning in the Azure portal to monitor queries and improve workload performance](https://docs.microsoft.com/azure/azure-sql/database/automatic-tuning-enable)
+
+[Automatic tuning in Azure SQL Database and Azure SQL Managed Instance](https://docs.microsoft.com/azure/azure-sql/database/automatic-tuning-overview)
 
 [SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 

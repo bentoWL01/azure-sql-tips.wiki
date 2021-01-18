@@ -22,7 +22,7 @@ Also, we wanted the script to be lightweight and quick. Because of that, it only
 
 ## I ran the script and didn't get any tips. Is something wrong?
 
-Not necessarily, this could just mean that your database is designed and configured perfectly :). It could also mean that a representative workload wasn't running when you executed the script, or perhaps you ran the script on a smaller test database that is different from the production database.
+Not necessarily, this could just mean that your database is designed and configured perfectly :). It could also mean that a representative workload wasn't running when you executed the script, or perhaps you ran the script on a smaller test database that is different from the production database. You might have also [excluded](../../azure-sql-tips/wiki/Azure-SQL-Database-tips#tip-exclusions) too many tips.
 
 Some tips are produced only when certain thresholds, defined in the `configurable thresholds` section in the script, are exceeded. We set default threshold values for scenarios we consider most common. Feel free to experiment adjusting the thresholds, and open an [issue](../../azure-sql-tools/issues) or a [pull request](../../azure-sql-tools/pulls) if you think that the defaults should be changed.
 

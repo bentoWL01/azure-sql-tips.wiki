@@ -83,6 +83,17 @@ GRANT VIEW DATABASE STATE TO [aad-principal@example.org];
 
 For Basic, S0, and S1 single databases, and for any database in an elastic pool, `VIEW DATABASE STATE` is sufficient to produce only a few tips. In that case, the script will output a warning listing potential tips were skipped because of insufficient permissions.
 
+## Tip exclusions
+
+By default, all tips are evaluated. If you prefer to skip some tips, you can easily edit tip metadata in the script to not run the corresponding queries.
+
+To do that, search the script for the `Define all tips` comment to find the tip definition code. In the `VALUES` clause, change the first column value for the tips you want to exclude from `1` to `0`. In the following example, tip `1310` (Last partitions...) will be evaluated, while tip `1320` (Top queries...) will be skipped:
+
+```tsql
+(1, 1310, 'Last partitions are not empty', ...),
+(0, 1320, 'Top queries should be investigated and tuned', ...),
+```
+
 # How it works
 
 Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.
@@ -91,7 +102,7 @@ The script is lightweight, does not query any user data, and usually executes wi
 
 ## Limitations
 
-The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. For databases using compatibility level 100, we provide a different script, `get-sqldb-tips-100.sql`. When using this script, data in the `details` column is not sorted in any particular order because the `WITHIN GROUP` clause of `STRING_AGG()` function is not supported in compatibility level 100.
+The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. For databases using compatibility level 100, we provide a different script, `get-sqldb-tips-100.sql`. When using that script, data in the `details` column is not sorted in any particular order because the `WITHIN GROUP` clause of the `STRING_AGG()` function is not supported in compatibility level 100.
 
 # Contributions
 

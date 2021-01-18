@@ -98,7 +98,7 @@ To do that, search the script for the `Define all tips` comment to find the tip 
 
 Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.
 
-The script is lightweight, does not query any user data, and usually executes within seconds. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts if it is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains.
+The script is lightweight, does not query any user data, and usually executes within seconds. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query if it is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
 
 ## Limitations
 

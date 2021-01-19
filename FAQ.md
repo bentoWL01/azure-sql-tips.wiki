@@ -22,7 +22,7 @@ Also, we wanted the script to be lightweight and quick. Because of that, it only
 
 ## I ran the script and didn't get any tips. Is something wrong?
 
-Not necessarily, this could just mean that your database is designed and configured perfectly :). It could also mean that a representative workload wasn't running when you executed the script, or perhaps you ran the script on a smaller test database that is different from the production database. You might have also [excluded](../../azure-sql-tips/wiki/Azure-SQL-Database-tips#tip-exclusions) too many tips.
+Not necessarily, this could just mean that your database is designed and configured perfectly :). It could also mean that a representative workload wasn't running when you executed the script, or perhaps you ran the script on a smaller test database that is different from the production database. You might have also [excluded](../../azure-sql-tips/wiki/Azure-SQL-Database-tips#tip-exclusions) too many tips, or did not have sufficient permissions to execute all queries to produce tips. In the latter two cases, you will see a warning in the output listing the tips that were skipped.
 
 Some tips are produced only when certain thresholds, defined in the `configurable thresholds` section in the script, are exceeded. We set default threshold values for scenarios we consider most common. Feel free to experiment adjusting the thresholds, and open an [issue](../../azure-sql-tools/issues) or a [pull request](../../azure-sql-tools/pulls) if you think that the defaults should be changed.
 
@@ -40,7 +40,9 @@ No. The script is read-only, with the exception of using small temporary tables 
 
 ## How is this script supported?
 
-For support, please open an [issue](../../azure-sql-tips/issues) in this repo and describe the problem in detail. Please note that support is provided on best effort basis and without any SLA. This script is not supported by Microsoft Customer Support.
+For support topics *directly related* to the script, please open an [issue](../../azure-sql-tips/issues) in this repo and describe the problem in detail. Please note that support is provided on best effort basis and without any SLA. This script is not supported by Microsoft Customer Support.
+
+If you need help implementing a tip, or have a general MSSQL technical question prompted by a tip, start by reviewing the links for that tip on the [wiki](../../azure-sql-tips/wiki/Azure-SQL-Database-tips#tips) page. If you still have questions, the best way to get answers is to post a detailed question in a community supported forum, such as [azure-sql-database](https://docs.microsoft.com/answers/topics/azure-sql-database.html) on Microsoft Q&A, or on Stack Overflow tagged under [azure-sql-database](https://stackoverflow.com/questions/tagged/azure-sql-database).
 
 ## I found a bug, what should I do?
 
@@ -50,7 +52,7 @@ If you find a bug, or if you get a tip that seems wrong or not applicable to you
 
 The script was written for Azure SQL Database. While we have not added any tips specifically for Managed Instance, the script will execute there, and may produce tips for the current database. Some tips will never be produced on Managed Instance because they are only applicable to Azure SQL Database, or require system metadata that is not available on Managed Instance.
 
-The script does not work on SQL Server, because several views it uses do not exist in any version of SQL Server, and also because some T-SQL constructs it uses may not be available in your version of SQL Server. [BPCheck](https://github.com/Microsoft/tigertoolbox/tree/master/BPCheck) is a SQL Server best practices script you can use.
+The script does not work on SQL Server, because several views it uses do not exist in any version of SQL Server, and also because some T-SQL constructs the script uses may not be available in your version of SQL Server. [BPCheck](https://github.com/Microsoft/tigertoolbox/tree/master/BPCheck) is a SQL Server best practices script you can use.
 
 ## Why did you publish this as a script and not as a stored procedure?
 

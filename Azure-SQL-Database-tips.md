@@ -213,6 +213,7 @@ ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON;
 ```
 
 [Snapshot isolation in SQL Server](https://docs.microsoft.com/dotnet/framework/data/adonet/sql/snapshot-isolation-in-sql-server)
+
 [SET TRANSACTION ISOLATION LEVEL](https://docs.microsoft.com/sql/t-sql/statements/set-transaction-isolation-level-transact-sql)
 
 <hr>

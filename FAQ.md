@@ -26,7 +26,7 @@ Not necessarily, this could just mean that your database is designed and configu
 
 Some tips are produced only when certain thresholds, defined in the `configurable thresholds` section in the script, are exceeded. We set default threshold values for scenarios we consider most common. Feel free to experiment adjusting the thresholds, and open an [issue](../../azure-sql-tools/issues) or a [pull request](../../azure-sql-tools/pulls) if you think that the defaults should be changed.
 
-To see all tips the script can possibly produce, regardless of whether they are applicable to your database, set the `@ReturnAllTips` variable to 1 and rerun the script.
+To see all tips the script can possibly produce, regardless of whether they are applicable to your database, set the `@ReturnAllTips` variable to `1` and rerun the script.
 
 ## Are you sure that nothing will break if I act on these tips?
 

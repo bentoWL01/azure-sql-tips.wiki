@@ -87,7 +87,7 @@ For Basic, S0, and S1 single databases, and for any database in an elastic pool,
 
 By default, all tips are evaluated. If you prefer to skip some tips, you can easily edit tip metadata in the script to not run the corresponding queries.
 
-To do that, search the script for the `Define all tips` comment to find the tip definition code. In the `VALUES` clause, change the first column value for the tips you want to exclude from `1` to `0`. In the following example, tip `1310` (Last partitions...) will be evaluated, while tip `1320` (Top queries...) will be skipped:
+To do that, search the script for the `Define all tips` comment to find the tip definition code. In the `VALUES` clause, change the first column value for the tips you want to exclude from `1` to `0`. In the following example, tip `1310` (*Last partitions...*) will be evaluated, while tip `1320` (*Top queries...*) will be skipped:
 
 ```tsql
 (1, 1310, 'Last partitions are not empty', ...),
@@ -98,11 +98,11 @@ To do that, search the script for the `Define all tips` comment to find the tip 
 
 Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.
 
-The script is lightweight, does not query any user data, and usually executes within seconds. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query if it is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
+The script is lightweight, does not query any user data, and usually executes within seconds. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query it is running if it is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
 
 ## Limitations
 
-The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. For databases using compatibility level 100, we provide a different script, `get-sqldb-tips-100.sql`. When using that script, data in the `details` column is not sorted in any particular order because the `WITHIN GROUP` clause of the `STRING_AGG()` function is not supported in compatibility level 100.
+The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. For databases using compatibility level 100, we provide a different script, `get-sqldb-tips-100.sql`. When using that script, data in the `details` column may not be sorted in any particular order.
 
 # Contributions
 

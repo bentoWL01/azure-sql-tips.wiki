@@ -273,7 +273,7 @@ ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = ALL);
 
 ### tip_id: 1080
 
-**AUTO_SHRINK is enabled**. While shrinking a database may be needed in response to one-time data deletion event and/or to reduce excessive allocated space in data files, it should not be executed continuously by enabling auto-shrink. Auto-shrink causes persistent and high resource utilization that will negatively impact workload performance.
+**AUTO_SHRINK is enabled**. An occasional shrinking of a database may be needed in response to a one-time data deletion event and/or to reduce excessive allocated space in data files. However, shrinking should not be executed continuously by keeping auto-shrink enabled at all times, because it causes persistent and high resource utilization that will negatively impact workload performance.
 
 ```tsql
 ALTER DATABASE CURRENT SET AUTO_SHRINK OFF;
@@ -338,6 +338,8 @@ ALTER DATABASE CURRENT SET AUTOMATIC_TUNING (FORCE_LAST_GOOD_PLAN = ON);
 
 **Used data size within the database is close to maximum configured database size (MAXSIZE)**. To allow continued data growth, increase maximum database size, or scale up to a service tier or service objective that supports higher maximum database size, or implement data compression, or delete unneeded data.
 
+If used data size is approaching 4 TB, plan on reducing used data size by compressing or deleting data, or switch to the Hyperscale service tier.
+
 ```tsql
 ALTER DATABASE [database_name] MODIFY (MAXSIZE = 4096 GB); -- adjust database name and MAXSIZE according to requirements
 ```
@@ -345,6 +347,8 @@ ALTER DATABASE [database_name] MODIFY (MAXSIZE = 4096 GB); -- adjust database na
 [Manage file space for databases in Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage)
 
 [What happens when database resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#what-happens-when-database-resource-limits-are-reached)
+
+[Hyperscale service tier](https://docs.microsoft.com/azure/azure-sql/database/service-tier-hyperscale)
 
 <hr>
 
@@ -684,9 +688,9 @@ For a recently created geo-replica, the `SEEDING` replication state is expected.
 
 **Last partitions are not empty** for some partitioned tables. If the very last partition is not empty, and needs to be split to create a new partition for new data, the split operation will be slow and resource-intensive.
 
-If new partitions are periodically added to accommodate new data, make sure to keep a buffer of several empty partitions at the end of the partition list.
+If new partitions are periodically added to accommodate new data, make sure to keep a buffer of *several* empty partitions at the end of the partition list. While a single empty partition is sufficient, multiple empty partitions are preferred. They reduce the risk of data getting into the very last partition because of automation failure to split the last empty partition on time.
 
-The `details` column provides the list of last several partitions for each table if at least some of them are not empty. If the very last partition is empty, act before any data is loaded into this partition to split it and create at least one empty partition at the end of the partition list. Otherwise, plan and prepare for a time-consuming process of splitting a non-empty partition, to avoid all new data being added to the last partition.
+The `details` column provides the list of last several partitions for each table if at least some of them are not empty. If the very last partition (i.e. partition number equal to the total count of partitions) is empty, act before any data is loaded into this partition to split it and create at least one empty partition at the end of the partition list. Otherwise, plan and prepare for a time-consuming process of splitting a non-empty partition, to avoid all new data being in the last partition.
 
 ```tsql
 ALTER PARTITION FUNCTION [function_name] SPLIT RANGE ([new boundary value]);

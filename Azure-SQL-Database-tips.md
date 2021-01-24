@@ -10,7 +10,9 @@ After reading this wiki page, see [[FAQ]] for answers to common questions.
 
 # How to use it
 
-Download the latest release of the script from [releases](../../azure-sql-tips/releases), under Assets. Unzip, and open the `get-sqldb-tips.sql` file in a query window in SQL Server Management Studio (SSMS), Azure Data Studio (ADS), or a MSSQL client tool of your choice. Connect the query window to your target database and execute the script.
+Download the latest release of the script from [releases](../../azure-sql-tips/releases), under Assets. Unzip, and open the `get-sqldb-tips.sql` file (or the `get-sqldb-tips-compat-level-100-only.sql` file if your database uses [compatibility level 100](#limitations)) in a query window in SQL Server Management Studio (SSMS), Azure Data Studio (ADS), or a MSSQL client tool of your choice. Connect the query window to your target database and execute the script.
+
+The script usually executes in about a minute or less. It may take longer on resource-constrained service objectives such as Basic, S0-S2, or when CPU utilization is high.
 
 The result set will have the following columns:
 
@@ -22,11 +24,13 @@ The result set will have the following columns:
 
 To return tips in a single JSON document instead of a relational rowset, set the `@JSONOutput` variable to 1. This is useful if you want to send script results to others in a portable format.
 
+For each tip in the result, **make sure to read tip description on this wiki page** using `additional_info_url`, especially if the information in the `details` column in not immediately clear.
+
 We recommend executing the script **while a representative workload is running**. This could mean running the script on a production database, or a representative copy of a production database. Without a representative workload running, or with a smaller (e.g. non-production) database, relevant tips may be missed, or less accurate tips may be generated. If workload type and intensity change over time, consider executing the script **at different points in time** to get all relevant tips. You can also use the script as a troubleshooting tool, executing it when a performance or stability problem is occurring.
 
 Some tips are based on system metadata accumulated since database engine startup. In those cases, the `details` column includes engine startup time. If the time passed since engine startup is short, consider rerunning the script when more time has passed, to use more detailed and representative system metadata.
 
-This script can be executed on either primary or readable secondary replica of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica.
+This script can be executed on either primary or readable secondary replica of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When using readable secondary replicas, we recommend executing the script on the primary and all secondary replicas.
 
 ## Example
 
@@ -98,11 +102,19 @@ To do that, search the script for the `Define all tips` comment to find the tip 
 
 Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.
 
-The script is lightweight, does not query any user data, and usually executes within seconds. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query it is running if it is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
+The script is lightweight and does not query any user data. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query it is running if it is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
 
 ## Limitations
 
-The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. For databases using compatibility level 100, we provide a different script, `get-sqldb-tips-100.sql`. When using that script, data in the `details` column may not be sorted in any particular order.
+The database where you run the script must use compatibility level 110-150 or later, which is the case for the vast majority of databases in Azure SQL. For databases using compatibility level 100, we provide a different script, `get-sqldb-tips-compat-level-100-only.sql`. When using that script, data in the `details` column may not be sorted in any particular order.
+
+To determine the compatibility level of your database, execute the following query in the context of the database (not in the `master` database):
+
+```tsql
+SELECT name, compatibility_level
+FROM sys.databases
+WHERE database_id = DB_ID();
+```
 
 # Contributions
 
@@ -116,7 +128,7 @@ The last two guidelines are clearly subjective; we will use community input and 
 
 # Tips
 
-This section includes detailed descriptions for tips that may be produced by the script. Tips below are not in any particular order, and should be considered as collateral to script output, not as a set of general recommendations.
+This section includes detailed descriptions for tips that may be produced by the script. Descriptions below are not in any particular order, and should be viewed as collateral to script output, not as a set of general recommendations.
 
 <hr>
 
@@ -462,7 +474,7 @@ Tune query workload to request smaller memory grants, or reduce the number of qu
 
 **Nonclustered indexes with low reads found**. The `details` column contains a list of non-unique nonclustered indexes where the number of index read operations is much less than the number of index write (update) operations.
 
-As data changes, indexes are updated, which takes time and resources. The resource overhead of updating indexes that have few reads may outweigh their benefit, if any.
+As data changes, indexes are updated, which takes time and resources. The resource overhead of updating indexes that have few reads may outweigh their benefit, if any. This overhead is particularly noticeable when there are many indexes with low reads in the database.
 
 If the data in `details` is for a sufficiently long period during which all critical workloads have run, consider dropping these indexes. Then, monitor performance to determine impact. If performance regressed, recreate dropped indexes.
 
@@ -472,7 +484,7 @@ If the data in `details` is for a sufficiently long period during which all crit
 
 ### tip_id: 1180
 
-**ROW or PAGE data compression opportunities found**. The `details` column contains a list of objects, indexes, and partition ranges showing their current and suggested new data compression type, based on recent workload sampling and heuristics. To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
+**ROW or PAGE data compression opportunities found**. The `details` column contains a list of objects, indexes, and partition ranges showing their current and suggested new data compression type, based on recent workload sampling and heuristics. The list is sorted with the largest objects first. To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
 
 In the following example of data in the `details` column, the suggested data compression is `ROW` for the first 5 partitions, and `PAGE` for the last 5 partitions of the `orders` table. The type of the index (clustered or nonclustered) and the total size of all partitions in the referenced range are included.
 

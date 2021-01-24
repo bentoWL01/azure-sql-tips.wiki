@@ -14,23 +14,23 @@ Download the latest release of the script from [releases](../../azure-sql-tips/r
 
 The script usually executes in about a minute or less. It may take longer on resource-constrained service objectives such as Basic, S0-S2, or when CPU utilization is high.
 
-The result set will have the following columns:
+## Output
 
-- `tip_id`: Unique numeric identifier for a tip.
+- `tip_id`: Unique numeric identifier for a tip, included in tip descriptions on this page.
 - `description`: Short description of a tip.
-- `confidence_percent`: Our degree of confidence that following the tip is worthwhile and will result in a net benefit. Tips with lower confidence may require additional analysis and testing in the context of a specific application and workload. In the right circumstances, even tips with a relatively low confidence can produce substantial benefits. This confidence value is constant for a tip, i.e. it applies to the tip definition and does not change from one execution of the script to the next.
-- `additional_info_url`: Pasting this URL into a browser window opens a detailed tip description on this wiki page. Alternatively, you can search this page for the numeric value in the `tip_id` column. Descriptions may include recommended actions, sample commands and queries, and an explanation for the data in the `details` column. There are also links to additional resources (documentation, blogs, etc.) that provide background information on the topic.
-- `details`: For most tips, this provides additional data to help you act on a tip. For example, this can be the list of top queries, or the list of tables/indexes that are data compression candidates. In SSMS and ADS, clicking on this column displays the data in a new window for easier reading.
+- `confidence_percent`: Our degree of confidence that following the tip is worthwhile and will result in a net benefit. Tips with lower confidence may require additional analysis and testing in the context of a specific application and workload. In the right circumstances, even tips with a relatively low confidence can produce substantial benefits. This confidence value applies to the tip definition and does not change from one execution of the script to the next.
+- `additional_info_url`: Pasting this URL into a browser window opens a detailed tip description on this wiki page. Descriptions include recommended actions, sample commands and queries, and an explanation for the data in the `details` column. There are also links to additional resources (documentation, blogs, etc.) to provide background information on the topic.
+- `details`: This provides additional data to help you act on a tip. For example, this can be the list of top queries, or the list of tables/indexes that are data compression candidates. In SSMS and ADS, clicking on this column displays the data in a new window for easier reading. These details can change from one execution of the script to the next, as database state changes.
 
-To return tips in a single JSON document instead of a relational rowset, set the `@JSONOutput` variable to 1. This is useful if you want to send script results to others in a portable format.
+To return tips in a single JSON document instead of the default tabular format, set the `@JSONOutput` variable to 1. This is useful if you want to send script results to others in a portable format.
 
-For each tip in the result, **make sure to read tip description on this wiki page** using `additional_info_url`, especially if the information in the `details` column in not immediately clear.
+## Usage suggestions
 
-We recommend executing the script **while a representative workload is running**. This could mean running the script on a production database, or a representative copy of a production database. Without a representative workload running, or with a smaller (e.g. non-production) database, relevant tips may be missed, or less accurate tips may be generated. If workload type and intensity change over time, consider executing the script **at different points in time** to get all relevant tips. You can also use the script as a troubleshooting tool, executing it when a performance or stability problem is occurring.
-
-Some tips are based on system metadata accumulated since database engine startup. In those cases, the `details` column includes engine startup time. If the time passed since engine startup is short, consider rerunning the script when more time has passed, to use more detailed and representative system metadata.
-
-This script can be executed on either primary or readable secondary replica of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When using readable secondary replicas, we recommend executing the script on the primary and all secondary replicas.
+- For each tip in the result, **make sure to read the description on this wiki page** using `additional_info_url`, especially if the information in the `details` column in not immediately clear.
+- Execute the script **while a representative workload is running**. This could mean running the script on a production database, or a representative copy of a production database. Without a representative workload running, or with a smaller (e.g. non-production) database, relevant tips may be missed, or less accurate tips may be generated. If workload type and intensity change over time, consider executing the script **at different points in time** to get all relevant tips.
+- You can **use the script as a troubleshooting tool**, executing it when a performance or stability problem is occurring. This has higher chances of producing tips to help you fix the problem.
+- Some tips are based on system metadata accumulated since database engine startup. In those cases, the `details` column includes engine startup time. If the time passed since engine startup is short, consider rerunning the script when more time has passed, to use more detailed and representative system metadata.
+- This script can be executed on either primary or readable secondary replica of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When the database has any readable secondary replicas, we recommend executing the script on the primary and all secondary replicas.
 
 ## Example
 
@@ -45,7 +45,7 @@ The security principal executing the script must be either:
 - A server administrator using SQL authentication or Azure Active Directory (AAD) authentication;
 - A server login with an associated database user in the target database. The server login must be a member of `##MS_ServerStateReader##` server role.  
 
-Sample code to grant sufficient access to execute the script to a login named `tips`:
+Here is a code sample to grant the necessary and sufficient access to execute the script to a login named `tips`:
 
 ```tsql
 -- In the master database on an Azure SQL Database logical server  
@@ -60,7 +60,7 @@ This code grants permissions equivalent to `VIEW SERVER STATE`, which is require
 
 The above permissions are sufficient to execute the script on any service tier. This is the recommended way to run the script because it ensures that all potential tips are evaluated.
 
-On single databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` permission on the database. That can be granted as follows:
+On *single* databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` permission on the database. That can be granted as follows:
 
 ```tsql
 -- In the master database on an Azure SQL Database logical server  
@@ -85,7 +85,7 @@ CREATE USER [aad-principal@example.org] FROM EXTERNAL PROVIDER;
 GRANT VIEW DATABASE STATE TO [aad-principal@example.org];
 ```
 
-For Basic, S0, and S1 single databases, and for any database in an elastic pool, `VIEW DATABASE STATE` is sufficient to produce only a few tips. In that case, the script will output a warning listing potential tips were skipped because of insufficient permissions.
+For Basic, S0, and S1 single databases, and for *any database in an elastic pool*, `VIEW DATABASE STATE` is sufficient to produce only a few tips. In that case, the script will output a warning listing potential tips were skipped because of insufficient permissions.
 
 ## Tip exclusions
 

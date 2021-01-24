@@ -16,6 +16,8 @@ The script usually executes in about a minute or less. It may take longer on res
 
 ## Output
 
+The result set has the following columns:
+
 - `tip_id`: Unique numeric identifier for a tip, included in tip descriptions on this page.
 - `description`: Short description of a tip.
 - `confidence_percent`: Our degree of confidence that following the tip is worthwhile and will result in a net benefit. Tips with lower confidence may require additional analysis and testing in the context of a specific application and workload. In the right circumstances, even tips with a relatively low confidence can produce substantial benefits. This confidence value applies to the tip definition and does not change from one execution of the script to the next.
@@ -26,10 +28,10 @@ To return tips in a single JSON document instead of the default tabular format, 
 
 ## Usage suggestions
 
-- For each tip in the result, **make sure to read the description on this wiki page** using `additional_info_url`, especially if the information in the `details` column in not immediately clear.
+- For each tip in the result, **make sure to read the description on this wiki page** using the link in `additional_info_url`, especially if the data in the `details` column in not immediately clear.
 - Execute the script **while a representative workload is running**. This could mean running the script on a production database, or a representative copy of a production database. Without a representative workload running, or with a smaller (e.g. non-production) database, relevant tips may be missed, or less accurate tips may be generated. If workload type and intensity change over time, consider executing the script **at different points in time** to get all relevant tips.
-- You can **use the script as a troubleshooting tool**, executing it when a performance or stability problem is occurring. This has higher chances of producing tips to help you fix the problem.
-- Some tips are based on system metadata accumulated since database engine startup. In those cases, the `details` column includes engine startup time. If the time passed since engine startup is short, consider rerunning the script when more time has passed, to use more detailed and representative system metadata.
+- You can **use the script as a troubleshooting tool**, executing it when a performance or stability problem is occurring. This has higher chances of producing specific tips to help you fix the problem.
+- Some tips are based on system metadata accumulated since database engine startup. In those cases, the `details` column includes engine startup time. If the time passed since engine startup is short, consider rerunning the script when more time has passed, for the tip to be based on more detailed and representative system metadata.
 - This script can be executed on either primary or readable secondary replica of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When the database has any readable secondary replicas, we recommend executing the script on the primary and all secondary replicas.
 
 ## Example

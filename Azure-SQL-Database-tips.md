@@ -10,7 +10,7 @@ After reading this wiki page, see [[FAQ]] for answers to common questions.
 
 # How to use it
 
-Download the latest release of the script from [releases](../../azure-sql-tips/releases), under Assets. Unzip, and open the `get-sqldb-tips.sql` file (or the `get-sqldb-tips-compat-level-100-only.sql` file if your database uses [compatibility level 100](#limitations)) in a query window in SQL Server Management Studio (SSMS), Azure Data Studio (ADS), or a MSSQL client tool of your choice. Connect the query window to your target database and execute the script.
+Download the latest release of the script from [releases](../../azure-sql-tips/releases), under Assets. Unzip, and open the `get-sqldb-tips.sql` file (or the `get-sqldb-tips-compat-level-100-only.sql` file if your database uses [compatibility level 100](#limitations)) in a query window in SQL Server Management Studio (SSMS), Azure Data Studio (ADS), Query editor in Azure portal, or any MSSQL client tool of your choice. Connect the query window to your target database and execute the script.
 
 The script usually executes in about a minute or less. It may take longer on resource-constrained service objectives such as Basic, S0-S2, or when CPU utilization is high.
 
@@ -24,7 +24,7 @@ The result set has the following columns:
 - `additional_info_url`: Pasting this URL into a browser window opens a detailed tip description on this wiki page. Descriptions include recommended actions, sample commands and queries, and an explanation for the data in the `details` column. There are also links to additional resources (documentation, blogs, etc.) to provide background information on the topic.
 - `details`: This provides additional data to help you act on a tip. For example, this can be the list of top queries, or the list of tables/indexes that are data compression candidates. In SSMS and ADS, clicking on this column displays the data in a new window for easier reading. These details can change from one execution of the script to the next, as database state changes.
 
-To return tips in a single JSON document instead of the default tabular format, set the `@JSONOutput` variable to 1. This is useful if you want to send script results to others in a portable format.
+To return tips in a single JSON document instead of the default tabular format, set the `@JSONOutput` variable to 1. This is useful if you want to send script results to others in a portable format, or if you are using Query editor in Azure portal and want to see the entire `details` column.
 
 ## Usage suggestions
 
@@ -102,9 +102,9 @@ To do that, search the script for the `Define all tips` comment to find the tip 
 
 # How it works
 
-Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.
+Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence as indicated in the `confidence_percent` column. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.
 
-The script is lightweight and does not query any user data. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query it is running if it is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
+The script is lightweight and does not query any user data. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query it is running if the query is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
 
 ## Limitations
 
@@ -182,15 +182,11 @@ ALTER DATABASE SCOPED CONFIGURATION FOR SECONDARY SET MAXDOP = 8;
 
 ### tip_id: 1030
 
-**Database compatibility level is not current**. Recently added database engine features and improvements may not be available in this database. Consider using latest supported compatibility level, but note that changing compatibility level may require testing.
+**Database compatibility level is not current**. Recently added database engine features and improvements may not be available when using older compatibility levels. Consider using latest supported [compatibility level](https://docs.microsoft.com/sql/t-sql/statements/alter-database-transact-sql-compatibility-level), but note that changing compatibility level may require functional and performance testing before and after the change, known as [A/B testing](https://docs.microsoft.com/sql/relational-databases/performance/query-store-usage-scenarios#ab-testing).
 
 ```tsql
-ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 150; -- check the first link for the latest compatibility level in Azure SQL Database
+ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 150; -- check the first link for the latest compatibility level in Azure SQL Database (150 as of this writing)
 ```
-
-[Alter database compatibility level](https://docs.microsoft.com/sql/t-sql/statements/alter-database-transact-sql-compatibility-level)
-
-[A/B testing](https://docs.microsoft.com/sql/relational-databases/performance/query-store-usage-scenarios#ab-testing)
 
 <hr>
 
@@ -234,7 +230,7 @@ ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON;
 
 ### tip_id: 1070
 
-**Query Store is disabled**. This complicates performance tuning and troubleshooting, and disables certain Intelligent Query Processing features that could otherwise improve query performance and reduce resource consumption. Enable Query Store.
+**Query Store is disabled**. This complicates performance tuning and troubleshooting, and could disable certain [Intelligent Query Processing](https://docs.microsoft.com/sql/relational-databases/performance/intelligent-query-processing) features that can improve query performance and reduce resource consumption. Enable Query Store.
 
 ```tsql
 ALTER DATABASE CURRENT SET QUERY_STORE = ON;
@@ -250,7 +246,7 @@ ALTER DATABASE CURRENT SET QUERY_STORE = ON;
 
 ### tip_id: 1071
 
-**Query Store operation mode is READ_ONLY**. This complicates performance tuning and troubleshooting, and impacts certain Intelligent Query Processing features that could otherwise improve query performance and reduce resource consumption.
+**Query Store operation mode is READ_ONLY**. This complicates performance tuning and troubleshooting, and impacts certain [Intelligent Query Processing](https://docs.microsoft.com/sql/relational-databases/performance/intelligent-query-processing) features that can improve query performance and reduce resource consumption.
 
 The `details` column provides the reason for the read-only state. Change Query Store operation mode to READ_WRITE.
 
@@ -268,7 +264,7 @@ ALTER DATABASE CURRENT SET QUERY_STORE (OPERATION_MODE = READ_WRITE);
 
 ### tip_id: 1072
 
-**Query Store capture mode is NONE**. This complicates performance tuning and troubleshooting, and impacts certain Intelligent Query Processing features that could otherwise improve query performance and reduce resource consumption.
+**Query Store capture mode is NONE**. This complicates performance tuning and troubleshooting, and impacts certain [Intelligent Query Processing](https://docs.microsoft.com/sql/relational-databases/performance/intelligent-query-processing) features that can improve query performance and reduce resource consumption.
 
 Change Query Store query capture mode to AUTO or ALL depending on requirements, or use a custom query capture policy that captures all queries relevant to your workload.
 
@@ -287,7 +283,7 @@ ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = ALL);
 
 ### tip_id: 1080
 
-**AUTO_SHRINK is enabled**. An occasional shrinking of a database may be needed in response to a one-time data deletion event and/or to reduce excessive allocated space in data files. However, shrinking should not be executed continuously by keeping auto-shrink enabled at all times, because it causes persistent and high resource utilization that will negatively impact workload performance.
+**AUTO_SHRINK is enabled**. An occasional shrinking of a database may be needed in response to a one-time data deletion event and/or to reduce excessive allocated but unused space in data files. However, shrinking should not be executed continuously by keeping auto-shrink enabled at all times, because it causes persistent and high resource utilization that will negatively impact workload performance.
 
 ```tsql
 ALTER DATABASE CURRENT SET AUTO_SHRINK OFF;
@@ -299,9 +295,9 @@ ALTER DATABASE CURRENT SET AUTO_SHRINK OFF;
 
 ### tip_id: 1100
 
-**Btree indexes have uniqueidentifier (GUID) leading columns**. For larger tables, the `details` column contains a list of btree indexes with leading columns using the `uniqueidentifier` data type. Such indexes are subject to low page density as data is modified. This leads to increased disk space and memory usage and negatively impacts performance.
+**Btree indexes have uniqueidentifier (GUID) leading columns**. For larger tables, the `details` column contains a list of btree indexes with `uniqueidentifier` leading columns. Such indexes are subject to low page density and high fragmentation as data is modified. This leads to increased memory and disk space usage and negatively impacts performance.
 
-Avoid this pattern in physical database design, particularly for clustered btree indexes. To increase page density and release space, rebuild indexes.
+Avoid this pattern in physical database design, particularly for clustered btree indexes. Rebuild indexes periodically when page density is less than 70%, either manually or using a database maintenance solution.
 
 ```tsql
 -- Determine average page density for an index.
@@ -320,7 +316,7 @@ ips.index_id = i.index_id
 ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%
--- set FILLFACTOR to 80 if significant new data is being added, or if the values in the uniqueidentifier index leading column change frequently
+-- set FILLFACTOR to 80 if significant amounts of new data are being added, or if the values in the uniqueidentifier index leading column change frequently
 ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON, RESUMABLE = ON, MAXDOP = 8, FILLFACTOR = 100); 
 ```
 
@@ -330,11 +326,13 @@ ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON
 
 [ALTER INDEX](https://docs.microsoft.com/sql/t-sql/statements/alter-index-transact-sql)
 
+[Database maintenance solution by Ola Hallengren](https://ola.hallengren.com/)
+
 <hr>
 
 ### tip_id: 1110
 
-**FORCE_LAST_GOOD_PLAN auto-tuning option is not enabled**. Query plan regressions will not be fixed automatically via plan forcing. To avoid unexpected performance issues due to query plan regressions, enable this auto-tuning option.
+**FORCE_LAST_GOOD_PLAN auto-tuning option is not enabled**. Query plan regressions will not be fixed automatically via plan forcing. To avoid performance issues due to unexpected query plan regressions, enable this auto-tuning option.
 
 ```tsql
 ALTER DATABASE CURRENT SET AUTOMATIC_TUNING (FORCE_LAST_GOOD_PLAN = ON);
@@ -350,19 +348,25 @@ ALTER DATABASE CURRENT SET AUTOMATIC_TUNING (FORCE_LAST_GOOD_PLAN = ON);
 
 ### tip_id: 1120
 
-**Used data size within the database is close to maximum configured database size (MAXSIZE)**. To allow continued data growth, increase maximum database size, or scale up to a service tier or service objective that supports higher maximum database size, or implement data compression, or delete unneeded data.
+**Used data size within the database is close to maximum configured database size (MAXSIZE)**. To allow continued data growth, increase maximum database size proactively, or scale up to a service tier or service objective that supports higher maximum database size, or implement [data compression](https://docs.microsoft.com/sql/relational-databases/data-compression/data-compression), or delete unneeded data.
 
-If used data size is approaching 4 TB, plan on reducing used data size by compressing or deleting data, or switch to the Hyperscale service tier.
+If used data size is approaching 4 TB, plan on reducing used data size by compressing or deleting data, or switch to the [Hyperscale](https://docs.microsoft.com/azure/azure-sql/database/service-tier-hyperscale) service tier.
 
 ```tsql
-ALTER DATABASE [database_name] MODIFY (MAXSIZE = 4096 GB); -- adjust database name and MAXSIZE according to requirements
+-- Determine used space, allocated space, and database MAXSIZE
+SELECT SUM(CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) * 8 / 1024.) AS space_used_mb,
+       SUM(CAST(size AS bigint) * 8 / 1024.) AS space_allocated_mb,
+       CAST(DATABASEPROPERTYEX(DB_NAME(), 'MaxSizeInBytes') AS bigint) / 1024. / 1024 AS max_size_mb
+FROM sys.database_files
+WHERE type_desc = 'ROWS';
+
+-- Increase MAXSIZE to 4 TB
+ALTER DATABASE [database_name] MODIFY (MAXSIZE = 4096 GB); -- adjust database name and MAXSIZE value according to requirements
 ```
 
 [Manage file space for databases in Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage)
 
-[What happens when database resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#what-happens-when-database-resource-limits-are-reached)
-
-[Hyperscale service tier](https://docs.microsoft.com/azure/azure-sql/database/service-tier-hyperscale)
+[What happens when database storage limit is reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#storage)
 
 <hr>
 
@@ -375,6 +379,14 @@ Note that data file shrink is a long-running and resource intensive process that
 Prior to shrinking, if page density is low (below 70%), rebuild indexes.
 
 ```tsql
+-- Determine used space, allocated space, and database MAXSIZE
+SELECT SUM(CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) * 8 / 1024.) AS space_used_mb,
+       SUM(CAST(size AS bigint) * 8 / 1024.) AS space_allocated_mb,
+       CAST(DATABASEPROPERTYEX(DB_NAME(), 'MaxSizeInBytes') AS bigint) / 1024. / 1024 AS max_size_mb
+FROM sys.database_files
+WHERE type_desc = 'ROWS';
+
+-- Determine average page density for each index
 -- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
@@ -414,6 +426,14 @@ Note that data file shrink is a long-running and resource intensive process that
 Prior to shrinking, if page density is low (below 70%), rebuild indexes.
 
 ```tsql
+-- Determine used space, allocated space, and database MAXSIZE
+SELECT SUM(CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) * 8 / 1024.) AS space_used_mb,
+       SUM(CAST(size AS bigint) * 8 / 1024.) AS space_allocated_mb,
+       CAST(DATABASEPROPERTYEX(DB_NAME(), 'MaxSizeInBytes') AS bigint) / 1024. / 1024 AS max_size_mb
+FROM sys.database_files
+WHERE type_desc = 'ROWS';
+
+-- Determine average page density for each index
 -- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
@@ -448,9 +468,9 @@ DBCC SHRINKFILE (1, 1024); -- change file_id if needed, change target size from 
 
 **Significant CPU throttling has recently occurred**, as noted in the `details` column. If workload performance has been inadequate during that time, tune query workload to consume less CPU, or scale up to a service objective with more CPU capacity, or both. To find queries that have consumed the most CPU in a time interval, review [top queries](#tip_id-1320) ranked high by *cpu time*.
 
-CPU throttling is common on lower service objectives, e.g. Basic, S0, S1, etc.
+CPU throttling is common on lower and resource-constrained service objectives, e.g. Basic, S0, S1, etc.
 
-[What happens when database resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#what-happens-when-database-resource-limits-are-reached)
+[What happens when CPU resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#compute-cpu)
 
 <hr>
 
@@ -458,17 +478,17 @@ CPU throttling is common on lower service objectives, e.g. Basic, S0, S1, etc.
 
 **Out of memory errors have recently occurred**, as noted in the `details` column. Tune query workload to consume less memory, or scale up to a service objective with more memory, or both. To find queries that have consumed the most memory in a time interval, review [top queries](#tip_id-1320) ranked high by *maximum query memory used*.
 
-[What happens when database memory resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#memory)
+[What happens when memory resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#memory)
 
 <hr>
 
 ### tip_id: 1165
 
-**Memory grant waits and/or timeouts have recently occurred**. The data in the `details` column notes the number of recent requests for memory grants that had to wait with `RESOURCE_SEMAPHORE` wait type, and the number of such requests that timed out waiting. To find queries that have consumed the most memory in a time interval, review [top queries](#tip_id-1320) ranked high by *maximum query memory used*.
+**Memory grant waits and/or timeouts have recently occurred**. The data in the `details` column notes the number of recent requests for memory grants that had to wait (commonly manifested as `RESOURCE_SEMAPHORE` wait types), and the number of such requests that timed out waiting. To find queries that have consumed the most memory in a time interval, review [top queries](#tip_id-1320) ranked high by *maximum query memory used*.
 
-Tune query workload to request smaller memory grants, or reduce the number of queries running concurrently, or scale up to a service objective with more memory.
+Tune query workload to use smaller memory grants, or reduce the number of queries running concurrently, or scale up to a service objective with more memory.
 
-[What happens when database memory resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#memory)
+[What happens when memory resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#memory)
 
 <hr>
 
@@ -476,9 +496,9 @@ Tune query workload to request smaller memory grants, or reduce the number of qu
 
 **Nonclustered indexes with low reads found**. The `details` column contains a list of non-unique nonclustered indexes where the number of index read operations is much less than the number of index write (update) operations.
 
-As data changes, indexes are updated, which takes time and resources. The resource overhead of updating indexes that have few reads may outweigh their benefit, if any. This overhead is particularly noticeable when there are many indexes with low reads in the database.
+As data changes, indexes must be updated, which requires CPU and IO resources and slows down DML statements. The resource overhead of updating indexes that have few reads may outweigh their benefit, if any. This overhead is particularly noticeable when there are many indexes with low reads in the database, a phenomenon known as "over-indexed" databases.
 
-If the data in `details` is for a sufficiently long period during which all critical workloads have run, consider dropping these indexes. Then, monitor performance to determine impact. If performance regressed, recreate dropped indexes.
+If the data in `details` is for a sufficiently long period during which all critical workloads have run, drop these indexes. Then, monitor performance to validate that no significant negative impact has occurred. If performance regression is unacceptable, recreate dropped indexes.
 
 [SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
@@ -486,16 +506,24 @@ If the data in `details` is for a sufficiently long period during which all crit
 
 ### tip_id: 1180
 
-**ROW or PAGE data compression opportunities found**. The `details` column contains a list of objects, indexes, and partition ranges showing their current and suggested new data compression type, based on recent workload sampling and heuristics. The list is sorted with the largest objects first. To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
+**ROW or PAGE data compression opportunities found**. The `details` column contains a list of partition ranges for each object and index where data compression may be beneficial, based on recent workload sampling and heuristics. The current and suggested new data compression types are shown. The list is sorted with the largest objects first. To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
 
-In the following example of data in the `details` column, the suggested data compression is `ROW` for the first 5 partitions, and `PAGE` for the last 5 partitions of the `orders` table. The type of the index (clustered or nonclustered) and the total size of all partitions in the referenced range are included.
+In the following example of data in the `details` column, the suggested data compression is `ROW` for the first 5 partitions, and `PAGE` for the last 5 partitions of the clustered index in the `usertable` table. The total size of all partitions in each range, and a breakdown of that size by storage type are included. The row overflow and LOB storage is not compressible.
 
 ```properties
-schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 6-10, partition range size (MB): 17,802.98, present compression type: NONE, suggested compression type: ROW
-schema: [dbo], object: [orders], index: [ci_orders], index type: CLUSTERED, partition range: 1-5, partition range size (MB): 37,427.57, present compression type: NONE, suggested compression type: PAGE
+schema: [dbo], object: [usertable], index: [pk_usertable], index type: CLUSTERED, object size (MB): 11,535.46, partition range: 1-5, partition range total size (MB): 5,319.10 (in-row: 5,319.10, row overflow: 0.00, LOB: 0.00), present compression type: ROW, suggested compression type: ROW
+schema: [dbo], object: [usertable], index: [pk_usertable], index type: CLUSTERED, object size (MB): 11,535.46, partition range: 6-10, partition range total size (MB): 6,216.36 (in-row: 6,216.36, row overflow: 0.00, LOB: 0.00), present compression type: ROW, suggested compression type: PAGE
 ```
 
 ROW compression adds minimal CPU utilization while providing substantial storage and memory savings. For most workloads, ROW compression should be enabled by default for new tables and indexes. PAGE compression adds higher CPU utilization, but also provides higher storage and memory savings.
+
+```tsql
+-- Create an index with ROW compression
+CREATE INDEX ix_table1_1 ON dbo.table1 (column1, column2) WITH (ONLINE=ON, RESUMABLE=ON, DATA_COMPRESSION=ROW);
+
+-- Rebuild an index with PAGE compression
+ALTER INDEX ix_table1_2 ON dbo.table1 REBUILD WITH (ONLINE=ON, RESUMABLE=ON, DATA_COMPRESSION=PAGE);
+```
 
 Additional analysis and testing based on information in provided links may be required to select data compression types optimally. Any data compression requires additional CPU processing, thus testing is particularly important when low query latency must be maintained in transactional workloads.
 
@@ -509,9 +537,12 @@ Additional analysis and testing based on information in provided links may be re
 
 **There are recent occurrences of transaction log IO (aka log rate) approaching the limit** of the service objective, as noted in the `details` column. To improve performance of bulk data modifications including data loading, consider tuning the workload to reduce log IO, or scale up to a service objective with a higher log IO limit.
 
-Additional solutions and workarounds include implementing data compression (ROW, PAGE, columnstore) to reduce effective log IO, and/or loading transient data to be further transformed/aggregated into the `tempdb` database (e.g. using global temporary tables), or into non-durable memory-optimized tables.
+Additional solutions and workarounds include:
 
-[Resource limits for Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#transaction-log-rate-governance)
+- Using [data compression](https://docs.microsoft.com/sql/relational-databases/data-compression/data-compression) (ROW, PAGE, columnstore) to reduce effective log IO;
+- Loading transient data to be further transformed/aggregated into the `tempdb` database (e.g. using global temporary tables), or into non-durable memory-optimized tables. If using global temporary tables (e.g. `##tablename`), set the `GLOBAL_TEMPORARY_TABLE_AUTO_DROP` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql) to `OFF`, to retain global temporary tables until database engine restarts.
+
+[Transaction log rate governance](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#transaction-log-rate-governance)
 
 <hr>
 
@@ -519,7 +550,7 @@ Additional solutions and workarounds include implementing data compression (ROW,
 
 **A significant part of plan cache is occupied by single-use plans**, which have never been reused by query executions and therefore use memory unnecessarily.
 
-To avoid caching single-use plans for a database and reduce memory consumption, enable the `OPTIMIZE_FOR_AD_HOC_WORKLOADS` database-scoped configuration for each database where single-use plans occupy a large amount of memory, as noted in the `details` column.
+To avoid caching single-use plans for a database and reduce memory consumption, enable the `OPTIMIZE_FOR_AD_HOC_WORKLOADS` database-scoped configuration for each database where single-use plans occupy a large amount of memory, as noted in the `details` column. Review application code to ensure that all parameter data type declarations match table *column* data types *exactly*, including length, precision, and scale of the column, and are *not* derived from each value assigned to the parameter.
 
 ```tsql
 ALTER DATABASE SCOPED CONFIGURATION SET OPTIMIZE_FOR_AD_HOC_WORKLOADS = ON;
@@ -529,19 +560,17 @@ ALTER DATABASE SCOPED CONFIGURATION SET OPTIMIZE_FOR_AD_HOC_WORKLOADS = ON;
 
 [ALTER DATABASE SCOPED CONFIGURATION](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql)
 
+[sys.dm_exec_cached_plans](https://docs.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-exec-cached-plans-transact-sql)
+
 <hr>
 
 ### tip_id: 1210
 
-**Queries could benefit from indexes that do not currently exist**. The `details` column describes potential new index definitions, based on metadata collected since database engine startup.
+**Queries could benefit from indexes that do not currently exist**. The `details` column includes data to [help create](https://docs.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-db-missing-index-details-transact-sql#using-missing-index-information-in-create-index-statements) new indexes, based on metadata collected since database engine startup.
 
-For more accurate indexing recommendations based on longer term historical data and including CREATE INDEX and DROP INDEX statements, see Performance recommendations for this database in Azure portal, or use the `Get-AzSqlDatabaseRecommendedAction` PowerShell cmdlet.
+For more accurate indexing recommendations based on longer term historical data and including CREATE INDEX and DROP INDEX statements, see [performance recommendations](https://docs.microsoft.com/azure/azure-sql/database/database-advisor-implement-performance-recommendations) for this database in Azure portal, or use the [Get-AzSqlDatabaseRecommendedAction](https://docs.microsoft.com/powershell/module/az.sql/get-azsqldatabaserecommendedaction) PowerShell cmdlet.
 
-[Performance recommendations for Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/database-advisor-implement-performance-recommendations)
-
-[Get-AzSqlDatabaseRecommendedAction](https://docs.microsoft.com/powershell/module/az.sql/get-azsqldatabaserecommendedaction)
-
-[sys.dm_db_missing_index_details](https://docs.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-db-missing-index-details-transact-sql)
+[SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
 [CREATE INDEX](https://docs.microsoft.com/sql/t-sql/statements/create-index-transact-sql)
 
@@ -553,7 +582,7 @@ For more accurate indexing recommendations based on longer term historical data 
 
 Common causes of a large redo queue are CPU and/or IO resource contention on the secondary replica, or blocking of the redo thread due to long-running queries on the secondary replica and concurrent DDL operations on the primary replica.
 
-Tune/reduce workload on the secondary replica to use less resources, and/or increase database service objective. Avoid DDL operations such as schema changes on the primary replica while there are long-running queries executing on the secondary replica.
+Tune/reduce workload on the secondary replica to use less resources, and/or increase the service objective. Avoid DDL operations such as schema changes, index rebuilds, or statistics updates on the primary replica while there are long-running queries executing on the secondary replica.
 
 This tip is produced only on readable secondary replicas, including non-Hyperscale read scale-out replicas and geo-replicas.
 
@@ -563,11 +592,9 @@ This tip is produced only on readable secondary replicas, including non-Hypersca
 
 ### tip_id: 1230
 
-**Data IOPS are close to workload group limit**. Recent data IO statistics are available in the `details` column.
+**Data IOPS are close to workload group limit**. If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with a higher data IOPS limit.
 
 Workload group defines resource governance limits for a single database, or for a database in an elastic pool.
-
-If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with a higher data IOPS limit.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -581,11 +608,9 @@ If workload performance for this database is insufficient and `PAGEIOLATCH*` wai
 
 ### tip_id: 1240
 
-**Workload group IO governance impact is significant**. Recent data IO statistics are available in the `details` column.
+**Workload group IO governance impact is significant**. If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with a higher data IOPS limit.
 
 Workload group defines resource governance limits for a single database, or for a database in an elastic pool.
-
-If workload performance for this database is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale to a service objective with a higher data IOPS limit.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -599,11 +624,9 @@ If workload performance for this database is insufficient and `PAGEIOLATCH*` wai
 
 ### tip_id: 1250
 
-**Data IOPS are close to resource pool limit**. Recent data IO statistics are available in the `details` column.
+**Data IOPS are close to resource pool limit**. If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with a higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
 
 Resource pool defines resource governance limits for an elastic pool.
-
-If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with a higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
 
 [Resource limits for elastic pools using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-elastic-pools)
 
@@ -617,11 +640,9 @@ If workload performance for one or more databases in this elastic pool is insuff
 
 ### tip_id: 1260
 
-**Resource pool IO governance impact is significant**. Recent data IO statistics are available in the `details` column.
+**Resource pool IO governance impact is significant**. If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with a higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
 
 Resource pool defines resource governance limits for an elastic pool.
-
-If workload performance for one or more databases in this elastic pool is insufficient and `PAGEIOLATCH*` waits are a top wait type, either tune the workload to generate less data IO, or scale the elastic pool to a service objective with a higher data IOPS limit, or rebalance databases across multiple elastic pools to reduce cumulative data IO in this elastic pool.
 
 [Resource limits for elastic pools using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-elastic-pools)
 
@@ -647,7 +668,7 @@ Review application patterns to avoid long-running transactions, and make sure to
 
 ### tip_id: 1280
 
-**Paused resumable index maintenance operations found**. Paused resumable index operations will be aborted automatically after a period of time specified by the `PAUSED_RESUMABLE_INDEX_ABORT_DURATION_MINUTES` database-scoped configuration.
+**Paused resumable index maintenance operations found**. Paused resumable index operations will be aborted automatically after a period of time specified by the `PAUSED_RESUMABLE_INDEX_ABORT_DURATION_MINUTES` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql).
 
 Either resume these index operations, or, if not planning to resume, abort them explicitly to avoid unnecessary performance impact on the DML operations changing these indexes between now and the time when auto-abort occurs.
 
@@ -668,7 +689,7 @@ ALTER INDEX [index_name] ON [schema_name].[object_name] ABORT; -- change schema,
 
 CCI indexes are most useful in analytical/reporting workloads where queries use large scans. CCI indexes are not recommended in OLTP workloads, or when queries predominantly use index seeks, lookups, and small range scans. They are also not recommended when rows in the table are frequently updated, or when less frequent but large updates occur.
 
-The `details` column provides a list of CCI candidate tables. Index usage statistics for the recent query workload on each table are included to help determine if CCI is a good fit for this table.
+The `details` column provides a list of CCI candidate tables. Index usage statistics for the recent query workload on each table are included to help determine if CCI will benefit queries referencing this table.
 
 To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
 
@@ -686,9 +707,9 @@ To improve tip accuracy, obtain this result while a representative workload is r
 
 **Some geo-replication links may be unhealthy**. The `details` column describes geo-replication link health, including data propagation lag (available on the primary geo-replica only) and replica state.
 
-If a geo-replication link becomes unhealthy during high write load on the primary geo-replica, then the service objective of the secondary geo-replica may need to be increased to sustain data propagation rate.
+If a geo-replication link becomes unhealthy during high write load on the primary geo-replica, then the service objective of the secondary geo-replica may need to be increased to sustain data propagation rate and avoid geo-replica unavailability.
 
-For a recently created geo-replica, the `SEEDING` replication state is expected. In all other cases, geo-replica replication state should be `CATCH_UP`.
+For a recently created geo-replica, the `SEEDING` replication state is expected. In all other cases, replication state for a healthy geo-replica should be `CATCH_UP`.
 
 [Geo-replication](https://docs.microsoft.com/azure/azure-sql/database/active-geo-replication-overview)
 
@@ -700,11 +721,11 @@ For a recently created geo-replica, the `SEEDING` replication state is expected.
 
 ### tip_id: 1310
 
-**Last partitions are not empty** for some partitioned tables. If the very last partition is not empty, and needs to be split to create a new partition for new data, the split operation will be slow and resource-intensive.
+**Last partitions are not empty** for some partitioned tables. If the very last partition is not empty, and is split to create a new partition for new data, the split operation will be slow and resource-intensive.
 
 If new partitions are periodically added to accommodate new data, make sure to keep a buffer of *several* empty partitions at the end of the partition list. While a single empty partition is sufficient, multiple empty partitions are preferred. They reduce the risk of data getting into the very last partition because of automation failure to split the last empty partition on time.
 
-The `details` column provides the list of last several partitions for each table if at least some of them are not empty. If the very last partition (i.e. partition number equal to the total count of partitions) is empty, act before any data is loaded into this partition to split it and create at least one empty partition at the end of the partition list. Otherwise, plan and prepare for a time-consuming process of splitting a non-empty partition, to avoid all new data being in the last partition.
+The `details` column provides the list of last several partitions for each table if at least some of them are not empty. If the very last partition (i.e. the partition number equal to the total count of partitions) is empty, act before any data is loaded into this partition to split it and create at least one empty partition at the end of the partition list. Otherwise, plan and prepare for a time-consuming process of splitting a non-empty partition, to avoid all new data being in the last partition.
 
 ```tsql
 ALTER PARTITION FUNCTION [function_name] SPLIT RANGE ([new boundary value]);
@@ -748,13 +769,15 @@ In the following example, the query with hash `0x5F9043DBAAEBB1FF` is the top co
 query hash: 0x5F9043DBAAEBB1FF, query_id: 66 (+1), plan_id: 36 (+2), executions: (regular: 31615, aborted: 0, exception: 0), CPU time rank: 4, duration rank: 32, executions rank: 50, logical IO reads rank: 6, physical IO reads rank: 5, max used memory rank: 79, log bytes used rank: 48, tempdb used rank: 1, parallelism rank: 50, weighted wait categories: CPU (0.774) | Latch (0.137) | Memory (0.057) | Unknown (0.028) | Preemptive (0.002) | Buffer IO (0.002)
 ```
 
-To change the number of top ranked queries included for each resource type, change the `@QueryStoreTopQueryCount` variable.
-
-By default, the time interval used is the last hour. You can change the `@QueryStoreIntervalMinutes` variable to look at shorter or longer intervals. To look at a specific time interval in the past, set the `@QueryStoreCustomTimeStart` and `@QueryStoreCustomTimeEnd` variables. Note that this tip may not appear if the specified interval is shorter than the configured Query Store resource statistics interval length.
-
 Depending on the nature of the performance issue, focus on the queries ranked high for the relevant resource type. For example, if troubleshooting high `tempdb` space consumption, look at the `tempdb used` rank.
 
-For further investigations, use Query Performance Insight in Azure portal, Query Store reports in SSMS, or query `sys.query_store_*` views directly. When there are multiple `query_id` values for a given `query_hash` value, use the query below to see all `query_id` and `plan_id` values, and the SQL text for each query.
+To change the number of top ranked queries included for each resource type, change the `@QueryStoreTopQueryCount` variable.
+
+By default, the time interval used is the last hour. You can change the `@QueryStoreIntervalMinutes` variable to look at shorter or longer intervals. To look at a specific time interval in the past, set the `@QueryStoreCustomTimeStart` and `@QueryStoreCustomTimeEnd` variables to the start and end time of the interval. Note that this tip may not appear if the specified interval is shorter than the configured Query Store resource statistics interval length.
+
+For further investigations, use [Query Performance Insight](https://docs.microsoft.com/azure/azure-sql/database/query-performance-insight-use) in Azure portal, Query Store reports in SSMS, or query `sys.query_store_*` views directly.
+
+The query below provides resource consumption details for a given query hash value, as well as associated `query_id` and `plan_id` values and SQL text.
 
 ```tsql
 -- Return query/plan runtime statistics in the specified interval for a given query_hash value from the details column for further investigation
@@ -828,11 +851,11 @@ OPTION (RECOMPILE);
 
 ### tip_id: 1330
 
-**Storage space allocated for `tempdb` data files is close to maximum `tempdb` data size**. The `details` column provides `tempdb` allocated and used data sizes. If additional `tempdb` space is needed, consider scaling to a service objective that provides a larger `tempdb`.
+**Storage space allocated for `tempdb` data files is close to maximum `tempdb` data size**. The `details` column provides `tempdb` allocated, used, and maximum data sizes. If additional `tempdb` space is needed, consider scaling to a service objective that provides a larger `tempdb`.
 
 In the Premium and Business Critical service tiers, `tempdb` shares local SSD space with user databases. Large `tempdb` allocated space can prevent user database growth and cause out-of-space errors.
 
-As an emergency measure, you can reset `tempdb` allocated space to its initial small value by failing over the database or elastic pool using PowerShell cmdlets linked below. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool.
+As an emergency measure, you can reset `tempdb` allocated space to its initial small value by failing over the database or elastic pool using PowerShell or REST API. Use [Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover) or [database failover API](https://docs.microsoft.com/rest/api/sql/databases/failover) for single databases, and [Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover) or [elastic pool failover API](https://docs.microsoft.com/rest/api/sql/elasticpools(failover)/failover/) for elastic pools. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or all databases in an elastic pool.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -840,19 +863,15 @@ As an emergency measure, you can reset `tempdb` allocated space to its initial s
 
 [tempdb database in the DTU purchasing model](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#tempdb-database-in-sql-database)
 
-[Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover)
-
-[Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover)
-
-[Sample queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)
+[Queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)
 
 <hr>
 
 ### tip_id: 1340
 
-**Storage space used in `tempdb` data files is close to maximum `tempdb` data size**. The `details` column provides `tempdb` allocated and used data sizes. Continuing growth of space used may cause `tempdb` out-of-space errors. If additional `tempdb` space is needed, consider scaling to a service objective that provides a larger `tempdb`.
+**Storage space used in `tempdb` data files is close to maximum `tempdb` data size**. The `details` column provides `tempdb` allocated, used, and maximum data sizes. Continuing growth of space used may cause `tempdb` out-of-space errors. If additional `tempdb` space is needed, consider scaling to a service objective that provides a larger `tempdb`.
 
-As an emergency measure, you can reduce `tempdb` used size to its initial small value by failing over the database or elastic pool using PowerShell cmdlets linked below. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool.
+As an emergency measure, you can reduce `tempdb` used size to its initial small value by failing over the database or elastic pool using PowerShell or REST API. Use [Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover) or [database failover API](https://docs.microsoft.com/rest/api/sql/databases/failover) for single databases, and [Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover) or [elastic pool failover API](https://docs.microsoft.com/rest/api/sql/elasticpools(failover)/failover/) for elastic pools. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or all databases in an elastic pool.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -860,19 +879,15 @@ As an emergency measure, you can reduce `tempdb` used size to its initial small 
 
 [tempdb database in the DTU purchasing model](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#tempdb-database-in-sql-database)
 
-[Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover)
-
-[Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover)
-
-[Sample queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)
+[Queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)
 
 <hr>
 
 ### tip_id: 1350
 
-**Storage space allocated for `tempdb` log file is close to maximum `tempdb` log size**. The `details` column provides `tempdb` allocated and maximum transaction log sizes. This may be caused by a long-running transaction modifying data in a temporary table, or using `tempdb` for internal storage.
+**Storage space allocated for `tempdb` log file is close to maximum `tempdb` log size**. The `details` column provides `tempdb` allocated, used, and maximum transaction log sizes. This may be caused by a long-running transaction modifying data in a temporary table, or using `tempdb` for internal storage.
 
-As an emergency measure, you can reset `tempdb` allocated log size to its initial small value by failing over the database or elastic pool using PowerShell cmdlets linked below. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or elastic pool. Alternatively, you can kill the sessions with long-running transactions in `tempdb`.
+As an emergency measure, you can reset `tempdb` allocated log size to its initial small value by failing over the database or elastic pool using PowerShell or REST API. Use [Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover) or [database failover API](https://docs.microsoft.com/rest/api/sql/databases/failover) for single databases, and [Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover) or [elastic pool failover API](https://docs.microsoft.com/rest/api/sql/elasticpools(failover)/failover/) for elastic pools. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or all databases in an elastic pool. Alternatively, you can kill the sessions with long-running transactions in `tempdb`.
 
 ```tsql
 -- Transactions in tempdb sorted by duration
@@ -894,11 +909,7 @@ WHERE dt.database_id = 2
 ORDER BY transaction_duration_seconds DESC;
 ```
 
-[Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover)
-
-[Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover)
-
-[Sample queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)
+[Queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)
 
 <hr>
 
@@ -932,7 +943,7 @@ If the limit is reached, queries and new connection attempts will fail for some 
 - large blocking chains
 - the number of concurrently executing queries or concurrent connection attempts exceeding the capacity of the service objective
 
-Tune query workloads and reduce/stagger connection attempts, and/or scale up to a service objective with a higher worker limit. To find queries that contribute the most to worker utilization in a time interval in a database, review [top queries](#tip_id-1320) for the database, ranked high by *parallelism* and/or *execution count*.
+Tune query workloads and reduce/stagger connection attempts, and/or scale up to a service objective with a higher worker limit. To find queries that contribute the most to worker utilization in an elastic pool in a time interval, review [top queries](#tip_id-1320) for all databases in the pool starting with the most utilized, ranked high by *parallelism* and/or *execution count*.
 
 [Resource limits for elastic pools using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-elastic-pools)
 
@@ -946,7 +957,7 @@ Tune query workloads and reduce/stagger connection attempts, and/or scale up to 
 
 **Notable network connectivity events have recently occurred** in this database, or other databases in the same elastic pool. This includes network errors, slow login attempts, and abnormally closed connections. Retry logic implemented by an application or a MSSQL network driver can prevent these events from impacting applications.
 
-This tip is informational in nature. The presence of network connectivity events does not necessarily indicate a problem. Some events, while reported by this tip, may be expected in Azure SQL Database. For example, idle sessions are killed after a period of inactivity, by design.
+This tip is informational in nature. The presence of network connectivity events does not necessarily indicate a problem. Some events, while reported by this tip, may be expected in Azure SQL Database. For example, idle sessions are killed after a period of inactivity by design.
 
 The `details` column provides a query to view detailed connectivity event data obtained in the latest execution of the script.
 
@@ -960,9 +971,15 @@ To reduce the likelihood of workload-impacting network events, configure the log
 
 **High CPU utilization by the database engine instance** has been sustained for a significant period of time, as noted in the `details` column. If the database is in an elastic pool, this refers to cumulative CPU utilization by all databases in the same pool.
 
-If workload performance has been inadequate during that time, tune query workload to consume less CPU, or scale up to a service objective with more CPU capacity, or both. To find queries that have consumed the most CPU in a time interval, review [top queries](#tip_id-1320) for each database ranked high by *cpu time*.
+If workload performance has been inadequate during that time, tune query workload to consume less CPU, or scale up to a service objective with more CPU capacity, or both. To find queries that have consumed the most CPU in a time interval, review [top queries](#tip_id-1320) for the database, or for the most utilized databases in an elastic pool, ranked high by *cpu time*.
 
-[What happens when database resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#what-happens-when-database-resource-limits-are-reached)
+[What happens when CPU resource limits are reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#compute-cpu)
+
+[Identify query performance issues](https://docs.microsoft.com/azure/azure-sql/identify-query-performance-issues)
+
+[Application and database tuning guidance](https://docs.microsoft.com/azure/azure-sql/database/performance-guidance)
+
+[Detectable database performance patterns](https://docs.microsoft.com/azure/azure-sql/database/intelligent-insights-troubleshoot-performance#detectable-database-performance-patterns)
 
 <hr>
 
@@ -984,21 +1001,19 @@ EXEC sys.sp_updatestats;
 
 [UPDATE STATISTICS](https://docs.microsoft.com/sql/t-sql/statements/update-statistics-transact-sql)
 
+[Database maintenance solution by Ola Hallengren](https://ola.hallengren.com/)
+
 <hr>
 
 ### tip_id: 1410
 
 **Many tables do not have any indexes**. This tip appears when a substantial percentage of all tables in the database (excluding very small tables) do not have any indexes. This often causes poor query performance due to suboptimal data retrieval. The list of such tables is included in the `details` column.
 
-You can enable the *CREATE INDEX* auto-tuning option for the database to have the system create missing indexes automatically to improve query performance in recent workloads that used these tables.
+You can enable the *CREATE INDEX* [auto-tuning](https://docs.microsoft.com/azure/azure-sql/database/automatic-tuning-overview) option for the database to have the system create missing indexes automatically to improve query performance in recent workloads that used these tables.
 
-If you prefer to create indexes manually, review the linked Index Architecture and Design Guide to learn how to create efficient indexes. If the [Queries could benefit from indexes that do not currently exist](#tip_id-1210) tip also appears, you can derive new indexes from index definitions in the `details` column of that tip.
+If you prefer to create indexes manually, review the [Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide) to learn how to create efficient indexes. If the [Queries could benefit from indexes that do not currently exist](#tip_id-1210) tip also appears, you can derive new indexes from the data in the `details` column of that tip.
 
 [Enable automatic tuning in the Azure portal to monitor queries and improve workload performance](https://docs.microsoft.com/azure/azure-sql/database/automatic-tuning-enable)
-
-[Automatic tuning in Azure SQL Database and Azure SQL Managed Instance](https://docs.microsoft.com/azure/azure-sql/database/automatic-tuning-overview)
-
-[SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
 [Indexes](https://docs.microsoft.com/sql/relational-databases/indexes/indexes)
 

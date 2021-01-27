@@ -45,9 +45,9 @@ In this example, there are seven tips returned by the script. For most tips, the
 The security principal executing the script must be either:
 
 - A server administrator using SQL authentication or Azure Active Directory (AAD) authentication;
-- A server login with an associated database user in the target database. The server login must be a member of `##MS_ServerStateReader##` server role.  
+- A server login with an associated database user in the target database. The server login must be a member of `##MS_ServerStateReader##` server role. Additionally, to evaluate certain tips, the VIEW DEFINITION permission on the database is required.
 
-Here is a code sample to grant the necessary and sufficient access to execute the script to a login named `tips`:
+Here is a code sample to grant the necessary and sufficient access to execute the script and evaluate all tips to a login named `tips`:
 
 ```tsql
 -- In the master database on an Azure SQL Database logical server  
@@ -56,15 +56,16 @@ ALTER SERVER ROLE [##MS_ServerStateReader##] ADD MEMBER tips;
  
 -- In the user database where tips are to be produced, on the same logical server  
 CREATE USER tips FOR LOGIN tips;
+GRANT VIEW DEFINITION TO tips;
 ```
 
-This code grants permissions equivalent to `VIEW SERVER STATE`, which is required to query system metadata views used in the script. The `##MS_ServerStateReader##` server role does not grant any additional permissions, specifically no permissions to read or modify database schema or data.
+This code grants permissions equivalent to a union of `VIEW SERVER STATE` and `VIEW DEFINITION`, which is required to query system metadata views used in the script. The `##MS_ServerStateReader##` server role does not grant any additional permissions, specifically no permissions to modify database schema or to read data.
 
-The above permissions are sufficient to execute the script on any service tier. This is the recommended way to run the script because it ensures that all potential tips are evaluated.
+The above permissions are sufficient to execute the script on any service tier. This is the **recommended** way to run the script because it ensures that all potential tips are evaluated.
 
 ### Running with limited permissions
 
-On *single* databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` permission on the database. That can be granted as follows:
+On *single* databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` and `VIEW DEFINITION` permissions on the database. That can be granted as follows:
 
 ```tsql
 -- In the master database on an Azure SQL Database logical server  
@@ -72,7 +73,7 @@ CREATE LOGIN tips WITH PASSWORD = 'strong-password-here';
 
 -- In the user database where tips are to be produced, on the same logical server  
 CREATE USER tips FOR LOGIN tips;
-GRANT VIEW DATABASE STATE TO tips;
+GRANT VIEW DATABASE STATE, VIEW DEFINITION TO tips;
 ```
 
 Alternatively, using database-scoped authentication, i.e. without creating a server login in the `master` database:
@@ -82,14 +83,16 @@ Alternatively, using database-scoped authentication, i.e. without creating a ser
 
 -- Using SQL authentication
 CREATE USER tips WITH PASSWORD = 'strong-password-here';
-GRANT VIEW DATABASE STATE TO tips;
+GRANT VIEW DATABASE STATE, VIEW DEFINITION TO tips;
 
 -- Or, using Azure Active Directory (AAD) authentication
 CREATE USER [aad-principal@example.org] FROM EXTERNAL PROVIDER;
-GRANT VIEW DATABASE STATE TO [aad-principal@example.org];
+GRANT VIEW DATABASE STATE, VIEW DEFINITION TO [aad-principal@example.org];
 ```
 
-For Basic, S0, and S1 single databases, and for *any database in an elastic pool*, `VIEW DATABASE STATE` is sufficient to produce only a few tips. In that case, the script will output a warning listing potential tips were skipped because of insufficient permissions.
+Note that for Basic, S0, and S1 single databases, and for *any database in an elastic pool*, `VIEW DATABASE STATE` and `VIEW DEFINITION` are sufficient to produce only a few tips, and higher permissions described in the previous section are recommended.
+
+If tips were skipped because of insufficient permissions, they will be listed in the second result set that describes skipped tips.
 
 ## Tip exclusions
 
@@ -102,11 +105,13 @@ To do that, search the script for the `Define all tips` comment to find the tip 
 (0, 1320, 'Top queries should be investigated and tuned', ...),
 ```
 
+If any tips were skipped because of user-specified exclusions, they will be listed in the second result set that describes skipped tips.
+
 # How it works
 
 Tips are produced by analyzing database engine metadata in system views. For many tips, heuristics (based on configurable thresholds) are used, thus the output is produced with a finite degree of confidence as indicated in the `confidence_percent` column. For each tip, our goal was to make it **useful for a significant portion of our customers**, not necessarily for every customer, which would be impossible given the broad variety of designs and workloads across millions of databases in Azure SQL Database.
 
-The script is lightweight and does not query any user data. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query it is running if the query is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips are not evaluated because lock timeout was exceeded, a warning listing all such tips is produced.
+The script is lightweight and does not query any user data. To avoid impacting workloads, the script checks current CPU utilization, and aborts before executing any other queries if CPU utilization is very high. The script also aborts any query it is running if the query is blocked for more than a few seconds waiting on a lock, to avoid contributing to blocking chains. If any tips were skipped because lock timeout was exceeded, they will be listed in the second result set that describes skipped tips.
 
 ## Limitations
 

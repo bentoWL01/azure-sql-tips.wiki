@@ -10,7 +10,7 @@ After reading this wiki page, see [[FAQ]] for answers to common questions.
 
 # How to use it
 
-Download the latest release of the script from [releases](../../azure-sql-tips/releases), under Assets. Unzip, and open the `get-sqldb-tips.sql` file (or the `get-sqldb-tips-compat-level-100-only.sql` file if your database uses [compatibility level 100](#limitations)) in a query window in SQL Server Management Studio (SSMS), Azure Data Studio (ADS), Query editor in Azure portal, or any MSSQL client tool of your choice. Connect the query window to your target database and execute the script.
+Download the [latest release](../../azure-sql-tips/releases/latest) of the script. Unzip, and open the `get-sqldb-tips.sql` file in a query window in SQL Server Management Studio (SSMS), Azure Data Studio (ADS), Query editor in Azure portal, or any MSSQL client tool of your choice. Connect the query window to your target database and execute the script. If your database uses [compatibility level 100](#limitations), use `get-sqldb-tips-compat-level-100-only.sql` file.
 
 The script usually executes in about a minute or less. It may take longer on resource-constrained service objectives such as Basic, S0-S2, or when CPU utilization is high.
 
@@ -61,6 +61,8 @@ CREATE USER tips FOR LOGIN tips;
 This code grants permissions equivalent to `VIEW SERVER STATE`, which is required to query system metadata views used in the script. The `##MS_ServerStateReader##` server role does not grant any additional permissions, specifically no permissions to read or modify database schema or data.
 
 The above permissions are sufficient to execute the script on any service tier. This is the recommended way to run the script because it ensures that all potential tips are evaluated.
+
+### Running with limited permissions
 
 On *single* databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` permission on the database. That can be granted as follows:
 

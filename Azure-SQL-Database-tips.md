@@ -6,7 +6,7 @@ The script works on all Azure SQL Database service tiers, including Basic, Stand
 
 The script checks over 40 conditions to produce tips. New tips are added based on our customer engagements and community feedback.
 
-After reading this wiki page, see [[FAQ]] for answers to common questions.
+After reading this wiki page, see [[FAQ]] for answers to common questions. For changes in each release, see [[Change log]].
 
 # How to use it
 
@@ -32,7 +32,7 @@ To return tips in a single JSON document instead of the default tabular format, 
 - Execute the script **while a representative workload is running**. This could mean running the script on a production database, or a representative copy of a production database. Without a representative workload running, or with a smaller (e.g. non-production) database, relevant tips may be missed, or less accurate tips may be generated. If workload type and intensity change over time, consider executing the script **at different points in time** to get all relevant tips.
 - You can **use the script as a troubleshooting tool**, executing it when a performance or stability problem is occurring. This has higher chances of producing specific tips to help you fix the problem.
 - Some tips are based on system metadata accumulated since database engine startup. In those cases, the `details` column includes engine startup time. If the time passed since engine startup is short, consider rerunning the script when more time has passed, for the tip to be based on more detailed and representative system metadata.
-- This script can be executed on either primary or readable secondary replica of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When the database has any readable secondary replicas, we recommend executing the script on the primary and all secondary replicas.
+- This script can be executed on either primary or [readable secondary replica](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out) of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When the database has any readable secondary replicas, we recommend executing the script on the primary and all secondary replicas.
 
 ## Example
 
@@ -223,15 +223,20 @@ ALTER DATABASE CURRENT SET AUTO_UPDATE_STATISTICS ON;
 
 ### tip_id: 1060
 
-**Read Committed Snapshot Isolation (RCSI) is disabled**. This may cause unnecessary lock blocking for DML queries.
+**Read Committed Snapshot Isolation (RCSI) is disabled**. This may cause unnecessary lock blocking, such as read queries blocking write queries. RCSI is the preferred alternative to the `NOLOCK` hint, which should not be used in scenarios that require correct query results.
+
+The sample query below enables RCSI for a database. Note that this command requires exclusive database access, and will terminate all connections to the database after waiting for 5 seconds to give open transactions an opportunity to complete.
 
 ```tsql
-ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON;
+-- Execute in the master database, and change to reference the actual database name
+ALTER DATABASE [database-name] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK AFTER 5 SECONDS;
 ```
 
 [Snapshot isolation in SQL Server](https://docs.microsoft.com/dotnet/framework/data/adonet/sql/snapshot-isolation-in-sql-server)
 
 [SET TRANSACTION ISOLATION LEVEL](https://docs.microsoft.com/sql/t-sql/statements/set-transaction-isolation-level-transact-sql)
+
+[The Dirty Secrets of NOLOCK, a free course by Kendra Little](https://littlekendra.com/course/the-dirty-secrets-of-nolock/)
 
 <hr>
 
@@ -242,6 +247,8 @@ ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON;
 ```tsql
 ALTER DATABASE CURRENT SET QUERY_STORE = ON;
 ```
+
+This tip may only appear on the primary replica.
 
 [Monitoring performance by using the Query Store](https://docs.microsoft.com/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store)
 
@@ -260,6 +267,8 @@ The `details` column provides the reason for the read-only state. Change Query S
 ```tsql
 ALTER DATABASE CURRENT SET QUERY_STORE (OPERATION_MODE = READ_WRITE);
 ```
+
+This tip may only appear on the primary replica.
 
 [Monitoring performance by using the Query Store](https://docs.microsoft.com/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store)
 
@@ -280,6 +289,8 @@ ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = AUTO);
 ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = ALL);
 ```
 
+This tip may only appear on the primary replica.
+
 [Monitoring performance by using the Query Store](https://docs.microsoft.com/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store)
 
 [Best practices with Query Store](https://docs.microsoft.com/sql/relational-databases/performance/best-practice-with-the-query-store)
@@ -295,6 +306,8 @@ ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = ALL);
 ```tsql
 ALTER DATABASE CURRENT SET AUTO_SHRINK OFF;
 ```
+
+[Considerations for AUTO_SHRINK](https://docs.microsoft.com/troubleshoot/sql/admin/considerations-autogrow-autoshrink#considerations-for-auto_shrink)
 
 [Recommendations and guidelines for setting the AUTO_SHRINK database option in SQL Server](https://support.microsoft.com/help/2160663/)
 
@@ -344,6 +357,8 @@ ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON
 ```tsql
 ALTER DATABASE CURRENT SET AUTOMATIC_TUNING (FORCE_LAST_GOOD_PLAN = ON);
 ```
+
+This tip may only appear on the primary replica.
 
 [Automatic tuning](https://docs.microsoft.com/sql/relational-databases/automatic-tuning/automatic-tuning)
 
@@ -507,6 +522,39 @@ As data changes, indexes must be updated, which requires CPU and IO resources an
 
 If the data in `details` is for a sufficiently long period during which all critical workloads have run, drop these indexes. Then, monitor performance to validate that no significant negative impact has occurred. If performance regression is unacceptable, recreate dropped indexes.
 
+When running query workloads on [readable secondary replicas](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out), use the sample query below to collect index read and write statistics from all replicas and add them up for each index. An index that has low reads on the primary replica may have high reads on readable replicas, and may be required.
+
+```tsql
+-- Index read (seeks, scans, lookups) and write (updates) statistics for each nonclustered index not used for constraint enforcement
+SELECT QUOTENAME(OBJECT_SCHEMA_NAME(o.object_id)) AS schema_name, 
+       QUOTENAME(o.name) AS object_name, 
+       QUOTENAME(i.name) AS index_name, 
+       ius.user_seeks,
+       ius.user_scans,
+       ius.user_lookups,
+       ius.user_updates
+FROM sys.dm_db_index_usage_stats AS ius
+INNER JOIN sys.indexes AS i
+ON ius.object_id = i.object_id
+   AND
+   ius.index_id = i.index_id
+INNER JOIN sys.objects AS o
+ON i.object_id = o.object_id
+   AND
+   ius.object_id = o.object_id
+WHERE ius.database_id = DB_ID()
+      AND
+      i.type_desc = 'NONCLUSTERED'
+      AND
+      i.is_primary_key = 0
+      AND
+      i.is_unique_constraint = 0
+      AND
+      i.is_unique = 0
+      AND
+      o.is_ms_shipped = 0;
+```
+
 [SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
 <hr>
@@ -534,6 +582,8 @@ ALTER INDEX ix_table1_2 ON dbo.table1 REBUILD WITH (ONLINE=ON, RESUMABLE=ON, DAT
 
 Additional analysis and testing based on information in provided links may be required to select data compression types optimally. Any data compression requires additional CPU processing, thus testing is particularly important when low query latency must be maintained in transactional workloads.
 
+This tip may only appear on the primary replica.
+
 [Data Compression](https://docs.microsoft.com/sql/relational-databases/data-compression/data-compression)
 
 [Data Compression: Strategy, Capacity Planning and Best Practices](https://docs.microsoft.com/previous-versions/sql/sql-server-2008/dd894051(v=sql.100))
@@ -548,6 +598,8 @@ Additional solutions and workarounds include:
 
 - Using [data compression](https://docs.microsoft.com/sql/relational-databases/data-compression/data-compression) (ROW, PAGE, columnstore) to reduce effective log IO;
 - Loading transient data to be further transformed/aggregated into the `tempdb` database (e.g. using global temporary tables), or into non-durable memory-optimized tables. If using global temporary tables (e.g. `##tablename`), set the `GLOBAL_TEMPORARY_TABLE_AUTO_DROP` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql) to `OFF`, to retain global temporary tables until database engine restarts.
+
+This tip may only appear on the primary replica.
 
 [Transaction log rate governance](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#transaction-log-rate-governance)
 
@@ -591,7 +643,7 @@ Common causes of a large redo queue are CPU and/or IO resource contention on the
 
 Tune/reduce workload on the secondary replica to use less resources, and/or increase the service objective. Avoid DDL operations such as schema changes, index rebuilds, or statistics updates on the primary replica while there are long-running queries executing on the secondary replica.
 
-This tip is produced only on readable secondary replicas, including non-Hyperscale read scale-out replicas and geo-replicas.
+This tip is produced only on [readable secondary replicas](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out), including non-Hyperscale read scale-out replicas and geo-replicas.
 
 [Monitoring and troubleshooting read-only replicas](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out#monitoring-and-troubleshooting-read-only-replicas)
 
@@ -663,15 +715,42 @@ Resource pool defines resource governance limits for an elastic pool.
 
 ### tip_id: 1270
 
-**Persistent Version Store (PVS) size is large**. PVS size and other statistics are available in the `details` column.
+**Persistent Version Store (PVS) size is large**. PVS size, used and allocated data size, maximum database size, and other relevant information is available in the `details` column.
 
-PVS is a part of the user database, and is used to store row versions when Accelerated Database Recovery (ADR), Read-Committed Snapshot Isolation (RCSI), or Snapshot Isolation (SI) are enabled for the database. Large PVS size is usually caused by long-running active transactions. It may also occur due to a large number of aborted transactions that haven't yet been cleaned up by the PVS cleaner background thread.
+PVS is a part of the user database, and is used to store row versions when Accelerated Database Recovery (ADR), Read-Committed Snapshot Isolation (RCSI), or Snapshot Isolation (SI) are enabled for the database. Large PVS size is usually caused by long-running active transactions. It may also occur due to a large number of aborted transactions that haven't yet been cleaned up by the PVS cleaner background thread. In extreme cases, a large PVS may cause the database to run out of space until PVS space is cleaned up.
 
 Review application patterns to avoid long-running transactions, and make sure to explicitly roll back open transactions after query timeouts and other errors.
+
+If there are any transactions that have been unintentionally left open for a long time and caused PVS to become large, consider [killing](https://docs.microsoft.com/sql/t-sql/language-elements/kill-transact-sql) them to allow PVS cleanup to occur.
+
+```tsql
+-- Transactions sorted by duration
+SELECT st.session_id,
+       dt.database_transaction_begin_time,
+       DATEDIFF(second, dt.database_transaction_begin_time, CURRENT_TIMESTAMP) AS transaction_duration_seconds,
+       dt.database_transaction_log_bytes_used,
+       dt.database_transaction_log_bytes_reserved,
+       st.is_user_transaction,
+       st.open_transaction_count,
+       ib.event_type,
+       ib.parameters,
+       ib.event_info
+FROM sys.dm_tran_database_transactions AS dt
+INNER JOIN sys.dm_tran_session_transactions AS st
+ON dt.transaction_id = st.transaction_id
+OUTER APPLY sys.dm_exec_input_buffer(st.session_id, default) AS ib
+WHERE dt.database_id = DB_ID()
+ORDER BY transaction_duration_seconds DESC;
+
+-- Kill the session with a transaction open for a long time
+KILL 4242;
+```
 
 [Accelerated Database Recovery](https://docs.microsoft.com/azure/azure-sql/accelerated-database-recovery)
 
 [PVS Troubleshooting](https://docs.microsoft.com/sql/relational-databases/accelerated-database-recovery-management#troubleshooting)
+
+[Manage file space for databases in Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage)
 
 ### tip_id: 1280
 
@@ -683,6 +762,8 @@ Either resume these index operations, or, if not planning to resume, abort them 
 ALTER INDEX [index_name] ON [schema_name].[object_name] RESUME; -- change schema, object, and index names
 ALTER INDEX [index_name] ON [schema_name].[object_name] ABORT; -- change schema, object, and index names
 ```
+
+This tip may only appear on the primary replica.
 
 [ALTER INDEX](https://docs.microsoft.com/sql/t-sql/statements/alter-index-transact-sql)
 
@@ -700,6 +781,8 @@ The `details` column provides a list of CCI candidate tables. Index usage statis
 
 To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
 
+This tip may only appear on the primary replica.
+
 [Columnstore indexes: Overview](https://docs.microsoft.com/sql/relational-databases/indexes/columnstore-indexes-overview)
 
 [Columnstore indexes - Design guidance](https://docs.microsoft.com/sql/relational-databases/indexes/columnstore-indexes-design-guidance)
@@ -712,7 +795,7 @@ To improve tip accuracy, obtain this result while a representative workload is r
 
 ### tip_id: 1300
 
-**Some geo-replication links may be unhealthy**. The `details` column describes geo-replication link health, including data propagation lag (available on the primary geo-replica only) and replica state.
+**Some geo-replication links may be unhealthy**. The `details` column describes geo-replication link health, including data propagation lag (reported on the primary geo-replica only) and replica state.
 
 If a geo-replication link becomes unhealthy during high write load on the primary geo-replica, then the service objective of the secondary geo-replica may need to be increased to sustain data propagation rate and avoid geo-replica unavailability.
 
@@ -752,7 +835,7 @@ Blog articles by Kendra Little:
 
 ### tip_id: 1320
 
-To help in performance investigations, **top queries** for a time interval are summarized in the `details` column. This tip is informational in nature, and is produced when *any* queries have executed in the time interval. On idle databases, top queries may include the queries executed by the `get-sqldb-tips.sql` script itself.
+To help in performance investigations, **top queries** for a time interval are summarized in the `details` column. This tip is informational in nature, and is produced when *any* queries have executed in the time interval. On idle databases, top queries may include the queries executed by the `get-sqldb-tips.sql` script itself. On readable secondary replicas, this tip reports on queries that executed on the primary.
 
 For each query, identified by its `query_hash` value, `query_id`, `plan_id`, the number of query executions by execution type (regular, aborted, exception) and weighted wait categories are included in `details`.
 
@@ -894,7 +977,7 @@ As an emergency measure, you can reduce `tempdb` used size to its initial small 
 
 **Storage space allocated for `tempdb` log file is close to maximum `tempdb` log size**. The `details` column provides `tempdb` allocated, used, and maximum transaction log sizes. This may be caused by a long-running transaction modifying data in a temporary table, or using `tempdb` for internal storage.
 
-As an emergency measure, you can reset `tempdb` allocated log size to its initial small value by failing over the database or elastic pool using PowerShell or REST API. Use [Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover) or [database failover API](https://docs.microsoft.com/rest/api/sql/databases/failover) for single databases, and [Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover) or [elastic pool failover API](https://docs.microsoft.com/rest/api/sql/elasticpools(failover)/failover/) for elastic pools. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or all databases in an elastic pool. Alternatively, you can kill the sessions with long-running transactions in `tempdb`.
+As an emergency measure, you can reset `tempdb` allocated log size to its initial small value by failing over the database or elastic pool using PowerShell or REST API. Use [Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover) or [database failover API](https://docs.microsoft.com/rest/api/sql/databases/failover) for single databases, and [Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover) or [elastic pool failover API](https://docs.microsoft.com/rest/api/sql/elasticpools(failover)/failover/) for elastic pools. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or all databases in an elastic pool. Alternatively, you can [kill](https://docs.microsoft.com/sql/t-sql/language-elements/kill-transact-sql) the sessions with long-running transactions in `tempdb`.
 
 ```tsql
 -- Transactions in tempdb sorted by duration
@@ -914,6 +997,9 @@ ON dt.transaction_id = st.transaction_id
 OUTER APPLY sys.dm_exec_input_buffer(st.session_id, default) AS ib
 WHERE dt.database_id = 2
 ORDER BY transaction_duration_seconds DESC;
+
+-- Kill the session with a transaction open for a long time
+KILL 4242;
 ```
 
 [Queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)

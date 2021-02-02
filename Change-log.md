@@ -1,5 +1,3 @@
-# Change log
-
 [v1.2](../../azure-sql-tips/releases/tag/v1.2)
 
 - Changed large PVS tip (1270) to include database used, allocated, and maxsize info in details

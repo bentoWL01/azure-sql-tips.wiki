@@ -1,3 +1,8 @@
+[v1.3](../../azure-sql-tips/releases/tag/v1.3)
+
+- Added a tip (1420) to report on recent notable blocking
+- Improved details for btree indexes with GUID columns tip (1100) to include object row count
+
 [v1.2](../../azure-sql-tips/releases/tag/v1.2)
 
 - Changed large PVS tip (1270) to include database used, allocated, and maxsize info in details

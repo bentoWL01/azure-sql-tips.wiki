@@ -28,11 +28,11 @@ To return tips in a single JSON document instead of the default tabular format, 
 
 ## Usage suggestions
 
-- For each tip in the result, **make sure to read the description on this wiki page** using the link in `additional_info_url`, especially if the data in the `details` column in not immediately clear.
+- For each tip in the result, **make sure to read the description on this wiki page** using the link in `additional_info_url`, especially if the meaning of data in the `details` column in not immediately clear.
 - Execute the script **while a representative workload is running**. This could mean running the script on a production database, or a representative copy of a production database. Without a representative workload running, or with a smaller (e.g. non-production) database, relevant tips may be missed, or less accurate tips may be generated. If workload type and intensity change over time, consider executing the script **at different points in time** to get all relevant tips.
-- You can **use the script as a troubleshooting tool**, executing it when a performance or stability problem is occurring. This has higher chances of producing specific tips to help you fix the problem.
+- You can **use the script as a troubleshooting tool**, executing it when a performance or stability problem is occurring. This has a higher chance of producing specific tips to help you fix the problem.
 - Some tips are based on system metadata accumulated since database engine startup. In those cases, the `details` column includes engine startup time. If the time passed since engine startup is short, consider rerunning the script when more time has passed, for the tip to be based on more detailed and representative system metadata.
-- This script can be executed on either primary or [readable secondary replica](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out) of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When the database has any readable secondary replicas, we recommend executing the script on the primary and all secondary replicas.
+- This script can be executed on either primary or [readable secondary replica](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out) of a database, including read scale-out replicas and geo-replicas. Some tips will only be produced on either primary or secondary replica. When the database has any readable secondary replicas, we recommend executing the script on the primary and each secondary replica because results may differ.
 
 ## Example
 
@@ -98,7 +98,7 @@ If tips were skipped because of insufficient permissions, they will be listed in
 
 By default, all tips are evaluated. If you prefer to skip some tips, you can easily edit tip metadata in the script to not run the corresponding queries.
 
-To do that, search the script for the `Define all tips` comment to find the tip definition code. In the `VALUES` clause, change the first column value for the tips you want to exclude from `1` to `0`. In the following example, tip `1310` (*Last partitions...*) will be evaluated, while tip `1320` (*Top queries...*) will be skipped:
+To do that, search the script for the `Define all tips` comment to find the T-SQL `INSERT` statement where tips are defined. In the `VALUES` clause, change the first column value for the tips you want to exclude from `1` to `0`. In the following example, tip `1310` (*Last partitions...*) will be evaluated, while tip `1320` (*Top queries...*) will be skipped:
 
 ```tsql
 (1, 1310, 'Last partitions are not empty', ...),
@@ -313,14 +313,15 @@ Avoid this pattern in physical database design, particularly for clustered btree
 
 ```tsql
 -- Determine average page density for an index.
--- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
+-- Replace [object-id-here] and [index-id-here] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
        ips.avg_page_space_used_in_percent,
-       ips.page_count
-FROM sys.dm_db_index_physical_stats(DB_ID(), [object_id], [index_id], default, 'SAMPLED') AS ips
+       ips.page_count,
+       ips.alloc_unit_type_desc
+FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
@@ -401,14 +402,15 @@ FROM sys.database_files
 WHERE type_desc = 'ROWS';
 
 -- Determine average page density for each index
--- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
+-- Replace [object-id-here] and [index-id-here] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
        ips.avg_page_space_used_in_percent,
-       ips.page_count
-FROM sys.dm_db_index_physical_stats(DB_ID(), [object_id], [index_id], default, 'SAMPLED') AS ips
+       ips.page_count,
+       ips.alloc_unit_type_desc
+FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
@@ -448,14 +450,15 @@ FROM sys.database_files
 WHERE type_desc = 'ROWS';
 
 -- Determine average page density for each index
--- Replace [object_id] and [index_id] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
+-- Replace [object-id-here] and [index-id-here] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
        ips.avg_page_space_used_in_percent,
-       ips.page_count
-FROM sys.dm_db_index_physical_stats(DB_ID(), [object_id], [index_id], default, 'SAMPLED') AS ips
+       ips.page_count,
+       ips.alloc_unit_type_desc
+FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
@@ -737,7 +740,7 @@ WHERE dt.database_id = DB_ID()
 ORDER BY transaction_duration_seconds DESC;
 
 -- Kill the session with a transaction open for a long time
-KILL 4242;
+KILL 4242; -- replace 4242 with the actual session_id value
 ```
 
 [Accelerated Database Recovery](https://docs.microsoft.com/azure/azure-sql/accelerated-database-recovery)
@@ -995,7 +998,7 @@ WHERE dt.database_id = 2
 ORDER BY transaction_duration_seconds DESC;
 
 -- Kill the session with a transaction open for a long time
-KILL 4242;
+KILL 4242; -- replace 4242 with the actual session_id value
 ```
 
 [Queries to monitor tempdb usage](https://docs.microsoft.com/sql/relational-databases/databases/tempdb-database#monitoring-tempdb-use)
@@ -1119,3 +1122,76 @@ If you prefer to create indexes manually, review the [Index Architecture and Des
 [Indexes](https://docs.microsoft.com/sql/relational-databases/indexes/indexes)
 
 [CREATE INDEX](https://docs.microsoft.com/sql/t-sql/statements/create-index-transact-sql)
+
+<hr>
+
+### tip_id: 1420
+
+**Significant lock blocking has recently occurred**. This tip appears when at least one of the following conditions has recently occurred:
+
+- The time spent by queries waiting on locks during a time interval exceeded a threshold
+- The number of observed blocked [tasks](https://docs.microsoft.com/sql/relational-databases/thread-and-task-architecture-guide) exceeded a threshold
+
+The `details` column includes a list of recent time intervals when one or both of these conditions were occurring. Each entry includes:
+
+- Interval start time,
+- Interval end time,
+- Interval duration,
+- Total time user queries spent waiting on locks during the interval,
+- The minimum number of observed blocked tasks during the interval,
+- The maximum number of observed blocked tasks during the interval,
+- The total number of lock waits during the interval.
+
+The number of blocked tasks is recorded by the database engine using periodic snapshots every 15-20 seconds. The actual number of blocked tasks between two snapshots may exceed the reported number. If the minimum number of blocked tasks is greater than zero for long time periods of time, it usually indicates workload-impacting long-term blocking.
+
+Short-lived lock blocking is expected in many MSSQL workloads. It is necessary to guarantee [ACID](https://docs.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide#Basics) properties of transactions. However, unnecessary long-term blocking can reduce workload throughput, and can cause query timeouts and application errors. Common reasons for longer and workload-impacting blocking include:
+
+- Manual (ad-hoc) transactions not committed or rolled back for a long time. This is particularly common when [implicit transactions](https://docs.microsoft.com/sql/t-sql/statements/set-implicit-transactions-transact-sql) are used.
+- Not using the [Read Committed Snapshot Isolation (RCSI)](#tip_id-1060) database option.
+- Using unnecessarily large transactions, i.e. loading or modifying a large dataset in a single transaction instead of breaking it into smaller batches.
+- Not handling query execution timeouts properly in application code. Application code that opens an explicit or implicit transaction and then receives a query timeout error should attempt to immediately roll back the transaction, or set the [`XACT_ABORT`](https://docs.microsoft.com/sql/t-sql/statements/set-xact-abort-transact-sql) to `ON` when opening new connections to the database. Otherwise, a transaction could remain open for a long time until the connection is terminated or reused, holding locks and blocking other sessions.
+- Poorly written queries or suboptimal query plans causing DML (`INSERT`, `UPDATE`, `DELETE`, `MERGE`) statements to execute for a long time while holding locks.
+- Long-running DDL operations such as offline index rebuilds or schema changes executed concurrently with other query workloads.
+- Unnecessarily mixing DML and DDL statements in the same transaction.
+- Unnecessarily using `REPEATABLE READ` and `SERIALIZABLE` transaction isolation levels (e.g. setting them as default in application code), or locking hints such as `HOLDLOCK`, `PAGLOCK`, `READCOMMITTEDLOCK`, `REPEATABLEREAD`, `SERIALIZABLE`, `TABLOCK`, `TABLOCKX`, `UPDLOCK`, `XLOCK`.
+- Unintended [lock escalation](https://docs.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide#lock-escalation). If necessary, lock escalation can be disabled per table at the expense of using more memory for locks.
+
+You can use the [`sp_whoisactive`](https://github.com/amachanic/sp_whoisactive/releases) stored procedure to observe currently executing queries and see whether they are blocked waiting on locks. In Azure SQL Database, create `sp_whoisactive` in the user database, not in the `master` database.
+
+For suitable new and existing workloads, evaluate [In-Memory OLTP](https://docs.microsoft.com/sql/relational-databases/in-memory-oltp/overview-and-usage-scenarios). This is a lock-free database engine technology not subject to lock blocking issues.
+
+```tsql
+-- View currently executing queries and the locks they are holding or waiting for
+EXEC sp_whoisactive @get_locks = 1;
+
+-- Transactions sorted by duration
+SELECT st.session_id,
+       dt.database_transaction_begin_time,
+       DATEDIFF(second, dt.database_transaction_begin_time, CURRENT_TIMESTAMP) AS transaction_duration_seconds,
+       dt.database_transaction_log_bytes_used,
+       dt.database_transaction_log_bytes_reserved,
+       st.is_user_transaction,
+       st.open_transaction_count,
+       ib.event_type,
+       ib.parameters,
+       ib.event_info
+FROM sys.dm_tran_database_transactions AS dt
+INNER JOIN sys.dm_tran_session_transactions AS st
+ON dt.transaction_id = st.transaction_id
+OUTER APPLY sys.dm_exec_input_buffer(st.session_id, default) AS ib
+WHERE dt.database_id = DB_ID()
+ORDER BY transaction_duration_seconds DESC;
+
+-- Kill the session if it has a transaction that is open for a long time and is blocking other queries
+KILL 4242; -- replace 4242 with the actual session_id value
+
+-- Disable lock escalation for a table
+-- Only consider this if observing object-level IX or X locks that block other queries
+ALTER TABLE [table-name] SET (LOCK_ESCALATION = DISABLE);
+```
+
+[Understand and resolve Azure SQL Database blocking problems](https://docs.microsoft.com/azure/azure-sql/database/understand-resolve-blocking)
+
+[Transaction Locking and Row Versioning Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide)
+
+[Coding Efficient Transactions](https://docs.microsoft.com/previous-versions/sql/sql-server-2008-r2/ms187484(v=sql.105))

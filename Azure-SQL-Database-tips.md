@@ -312,20 +312,21 @@ ALTER DATABASE CURRENT SET AUTO_SHRINK OFF;
 Avoid this pattern in physical database design, particularly for clustered btree indexes. Rebuild indexes periodically when page density is less than 70%, either manually or using a database maintenance solution.
 
 ```tsql
--- Determine average page density for an index.
+-- Determine average page density and fragmentation for an index.
 -- Replace [object-id-here] and [index-id-here] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
        ips.avg_page_space_used_in_percent,
+       ips.avg_fragmentation_in_percent,
        ips.page_count,
        ips.alloc_unit_type_desc
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
-ips.index_id = i.index_id
+   ips.index_id = i.index_id
 ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%
@@ -401,20 +402,21 @@ SELECT SUM(CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) * 8 / 1024.) AS space
 FROM sys.database_files
 WHERE type_desc = 'ROWS';
 
--- Determine average page density for each index
+-- Determine average page density and fragmentation for an index.
 -- Replace [object-id-here] and [index-id-here] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
        ips.avg_page_space_used_in_percent,
+       ips.avg_fragmentation_in_percent,
        ips.page_count,
        ips.alloc_unit_type_desc
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
-ips.index_id = i.index_id
+   ips.index_id = i.index_id
 ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%
@@ -449,20 +451,21 @@ SELECT SUM(CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) * 8 / 1024.) AS space
 FROM sys.database_files
 WHERE type_desc = 'ROWS';
 
--- Determine average page density for each index
+-- Determine average page density and fragmentation for an index.
 -- Replace [object-id-here] and [index-id-here] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
 SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        OBJECT_NAME(ips.object_id) AS object_name,
        i.name AS index_name,
        i.type_desc AS index_type,
        ips.avg_page_space_used_in_percent,
+       ips.avg_fragmentation_in_percent,
        ips.page_count,
        ips.alloc_unit_type_desc
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
    AND
-ips.index_id = i.index_id
+   ips.index_id = i.index_id
 ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%

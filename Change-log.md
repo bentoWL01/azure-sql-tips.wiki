@@ -1,3 +1,10 @@
+[v1.4](../../azure-sql-tips/releases/tag/v1.4)
+
+- Fixed btree indexes with GUID columns tip (1100) to include Full-Text, XML, spatial indexes in object size calculation
+- Fixed CCI candidates tip (1290) to not recommend CCI for tables with unsupported data types
+- Added a tip (1430) to report on high rate of query compilations
+- Fixed tip exclusion to work when multiple tips are produced by the same query in the script
+
 [v1.3](../../azure-sql-tips/releases/tag/v1.3)
 
 - Added a tip (1420) to report on recent notable blocking

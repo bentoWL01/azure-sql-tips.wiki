@@ -609,7 +609,7 @@ This tip may only appear on the primary replica.
 
 **A significant part of plan cache is occupied by single-use plans**, which have never been reused by query executions and therefore use memory unnecessarily.
 
-To avoid caching single-use plans for a database and reduce memory consumption, enable the `OPTIMIZE_FOR_AD_HOC_WORKLOADS` database-scoped configuration for each database where single-use plans occupy a large amount of memory, as noted in the `details` column. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including length, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
+To avoid caching single-use plans for a database and reduce memory consumption, enable the `OPTIMIZE_FOR_AD_HOC_WORKLOADS` database-scoped configuration for each database where single-use plans occupy a large amount of memory, as noted in the `details` column. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
 
 ```tsql
 ALTER DATABASE SCOPED CONFIGURATION SET OPTIMIZE_FOR_AD_HOC_WORKLOADS = ON;
@@ -1198,3 +1198,100 @@ ALTER TABLE [table-name] SET (LOCK_ESCALATION = DISABLE);
 [Transaction Locking and Row Versioning Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide)
 
 [Coding Efficient Transactions](https://docs.microsoft.com/previous-versions/sql/sql-server-2008-r2/ms187484(v=sql.105))
+
+### tip_id: 1430
+
+**The number of recent query compilations is high**. This tip appears when a significant portion of recent query requests were compiled or recompiled to create a query execution plan, instead of reusing an existing plan from plan cache. The list of time intervals with a high number of compilations is included in the `details` column.
+
+Query compilation requires CPU and memory and delays query execution. If a plan for a query is already cached, resource utilization increase and execution delay is usually avoided by reusing the plan.
+
+At times, query plans need to be recompiled to ensure query correctness or improve performance by compiling a more optimal plan. At steady state, these recompilations are infrequent and are unlikely to produce this tip.
+
+If many query compilations occur continuously, it may be caused by one of the following:
+
+- Using literal values instead of query parameters in queries, for example `WHERE name = 'thing'` instead of `WHERE name = @parameter`. The database engine may automatically parameterize some queries, i.e. replace literal values with parameters, to enable plan reuse. This is known as [simple parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#SimpleParam). You can switch from simple parameterization (default) to [forced parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#ForcedParam) to make automatic parameterization more aggressive, though this may cause less optimal query plans. While automatic parameterization (either simple or forced) helps reduce compilations, explicit parameterization is the preferred way to achieve that.
+
+```tsql
+-- Enable forced parameterization for a database
+ALTER DATABASE CURRENT SET PARAMETERIZATION FORCED;
+
+-- Enable simple parameterization for a database
+ALTER DATABASE CURRENT SET PARAMETERIZATION SIMPLE;
+```
+
+- Not declaring parameter data types to fully match the data type of the corresponding column in the database. The database engine may not always reuse a plan when there is a mismatch in parameter data types, even if the SQL text of the query is the same. In that case a new plan is compliled and cached. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
+
+For example, using SqlClient in C#:
+
+```csharp
+//declare a parameter for an nvarchar(10) column, specifying Size explicitly
+SqlParameter parameter = new SqlParameter("@Name", SqlDbType.NVarChar);
+parameter.Value = "thing";
+parameter.Size = 10;
+
+//declare a parameter for a decimal(8,4) column, specifying Precision and Scale explicitly
+SqlParameter parameter = new SqlParameter("@Amount", SqlDbType.Decimal);
+parameter.Value = 1234.5678;
+parameter.Precision = 8;
+parameter.Scale = 4;
+```
+
+It is normal and expected to see a high number of compilations or recompilations, and a temporary increase in resource usage, for a short time in the following cases:
+
+- After a database or an elastic pool has been restarted (failed over) and before plans for the repeating queries in the workload have been cached,
+- When plan cache has been flushed, for example because of memory pressure, or with an explicit command,
+- When a new query workload starts running, for example after releasing a new version of the application.
+
+The following query returns top queries compiled in a time interval, ordered by compilation CPU cost.
+
+```tsql
+-- Queries compiled in a time interval with potentially significant compilation CPU cost
+DECLARE @QueryStoreIntervalMinutes int = 60; -- if needed, adjust to look at shorter or longer intervals, or set the next two variables to start/end time
+DECLARE @QueryStoreCustomTimeStart datetimeoffset -- = '2021-01-01 00:01 +00:00';
+DECLARE @QueryStoreCustomTimeEnd datetimeoffset -- = '2021-12-31 23:59 +00:00';
+
+SELECT TOP (50) q.query_hash,
+                MIN(q.query_id) AS sample_query_id,
+                COUNT(DISTINCT(q.query_id)) AS count_distinct_query_id,
+                MIN(qt.query_sql_text) AS sample_query_text,
+                COUNT(DISTINCT(qt.query_text_id)) AS count_query_text_variants,
+                OBJECT_SCHEMA_NAME(q.object_id) AS schema_name,
+                OBJECT_NAME(q.object_id) AS object_name,
+                SUM(q.count_compiles) AS count_compiles,
+                SUM((q.avg_bind_cpu_time + q.avg_optimize_cpu_time) * q.count_compiles) AS total_compilation_cpu_time,
+                MIN(initial_compile_start_time) AS initial_compile_start_time,
+                MAX(last_compile_start_time) AS last_compile_start_time,
+                MAX(last_execution_time) AS last_execution_time
+FROM sys.query_store_query AS q
+INNER JOIN sys.query_store_query_text AS qt
+ON q.query_text_id = qt.query_text_id
+WHERE q.last_compile_start_time >= IIF(
+                                      (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                                      DATEADD(minute, -@QueryStoreIntervalMinutes, SYSDATETIMEOFFSET()),
+                                      @QueryStoreCustomTimeStart
+                                      )
+      AND
+      q.last_compile_start_time <= IIF(
+                                      (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                                      SYSDATETIMEOFFSET(),
+                                      @QueryStoreCustomTimeEnd
+                                      )
+GROUP BY q.query_hash,
+         q.object_id
+HAVING SUM(q.count_compiles) > 1
+ORDER BY total_compilation_cpu_time DESC
+OPTION (RECOMPILE);
+```
+
+Note that if Query Store query capture mode is not `ALL`, the query above may not return all queries that have contributed to a high number of compilations.
+
+```tsql
+-- Set query capture mode to ALL for troubleshooting purposes
+ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = ALL);
+```
+
+[Execution Plan Caching and Reuse](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#execution-plan-caching-and-reuse)
+
+[Plan Caching and Recompilation whitepaper](https://docs.microsoft.com/previous-versions/sql/sql-server-2012/dn148262(v=msdn.10))
+
+[Factors that affect query plan changes](https://docs.microsoft.com/azure/azure-sql/identify-query-performance-issues#factors-that-affect-query-plan-changes)

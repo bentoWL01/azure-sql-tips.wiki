@@ -340,6 +340,8 @@ ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON
 
 [ALTER INDEX](https://docs.microsoft.com/sql/t-sql/statements/alter-index-transact-sql)
 
+[Optimize index maintenance to improve query performance and reduce resource consumption](https://docs.microsoft.com/sql/relational-databases/indexes/reorganize-and-rebuild-indexes)
+
 [Database maintenance solution by Ola Hallengren](https://ola.hallengren.com/)
 
 <hr>
@@ -752,6 +754,8 @@ KILL 4242; -- replace 4242 with the actual session_id value
 
 [Manage file space for databases in Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage)
 
+<hr>
+
 ### tip_id: 1280
 
 **Paused resumable index maintenance operations found**. Paused resumable index operations will be aborted automatically after a period of time specified by the `PAUSED_RESUMABLE_INDEX_ABORT_DURATION_MINUTES` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql).
@@ -768,6 +772,8 @@ This tip may only appear on the primary replica.
 [ALTER INDEX](https://docs.microsoft.com/sql/t-sql/statements/alter-index-transact-sql)
 
 [sys.index_resumable_operations](https://docs.microsoft.com/sql/relational-databases/system-catalog-views/sys-index-resumable-operations)
+
+[Optimize index maintenance to improve query performance and reduce resource consumption](https://docs.microsoft.com/sql/relational-databases/indexes/reorganize-and-rebuild-indexes)
 
 <hr>
 
@@ -873,10 +879,21 @@ The query below provides resource consumption details for a given query hash val
 
 ```tsql
 -- Return query/plan runtime statistics in the specified interval for a given query_hash value from the details column for further investigation
-DECLARE @QueryHash binary(8) = 0x113AAAF159577E8C; -- replace query hash with the actual value from details
+DECLARE @QueryHash binary(8) = 0x24C09AE7EDD849D4; -- replace query hash with the actual value from details
 DECLARE @QueryStoreIntervalMinutes int = 60; -- if needed, adjust to look at shorter or longer intervals, or set the next two variables to start/end time
 DECLARE @QueryStoreCustomTimeStart datetimeoffset -- = '2021-01-01 00:01 +00:00';
 DECLARE @QueryStoreCustomTimeEnd datetimeoffset -- = '2021-12-31 23:59 +00:00';
+
+DECLARE @QueryStoreTimeFrom datetimeoffset = IIF(
+                                                (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                                                DATEADD(minute, -@QueryStoreIntervalMinutes, SYSDATETIMEOFFSET()),
+                                                @QueryStoreCustomTimeStart
+                                                ),
+        @QueryStoreTimeThru datetimeoffset = IIF(
+                                                (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                                                SYSDATETIMEOFFSET(),
+                                                @QueryStoreCustomTimeEnd
+                                                );
 
 SELECT q.query_id,
        q.context_settings_id,
@@ -907,17 +924,9 @@ INNER JOIN sys.query_store_runtime_stats_interval AS rsi
 ON rs.runtime_stats_interval_id = rsi.runtime_stats_interval_id
 WHERE q.query_hash = @QueryHash
       AND
-      rsi.start_time >= IIF(
-                           (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
-                           DATEADD(minute, -@QueryStoreIntervalMinutes, SYSDATETIMEOFFSET()),
-                           @QueryStoreCustomTimeStart
-                           )
+      rsi.start_time >= @QueryStoreTimeFrom
       AND
-      rsi.start_time <= IIF(
-                           (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
-                           SYSDATETIMEOFFSET(),
-                           @QueryStoreCustomTimeEnd
-                           )
+      rsi.start_time <= @QueryStoreTimeThru
 GROUP BY q.query_hash,
          q.query_id,
          q.context_settings_id,
@@ -1199,6 +1208,8 @@ ALTER TABLE [table-name] SET (LOCK_ESCALATION = DISABLE);
 
 [Coding Efficient Transactions](https://docs.microsoft.com/previous-versions/sql/sql-server-2008-r2/ms187484(v=sql.105))
 
+<hr>
+
 ### tip_id: 1430
 
 **The number of recent query compilations is high**. This tip appears when a significant portion of recent query requests were compiled or recompiled to create a query execution plan, instead of reusing an existing plan from plan cache. The list of time intervals with a high number of compilations is included in the `details` column.
@@ -1245,10 +1256,21 @@ It is normal and expected to see a high number of compilations or recompilations
 The following query returns top queries compiled in a time interval, ordered by compilation CPU cost.
 
 ```tsql
--- Queries compiled in a time interval with potentially significant compilation CPU cost
+-- Queries compiled in a time interval with a potentially significant compilation CPU cost
 DECLARE @QueryStoreIntervalMinutes int = 60; -- if needed, adjust to look at shorter or longer intervals, or set the next two variables to start/end time
 DECLARE @QueryStoreCustomTimeStart datetimeoffset -- = '2021-01-01 00:01 +00:00';
 DECLARE @QueryStoreCustomTimeEnd datetimeoffset -- = '2021-12-31 23:59 +00:00';
+
+DECLARE @QueryStoreTimeFrom datetimeoffset = IIF(
+                                                (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                                                DATEADD(minute, -@QueryStoreIntervalMinutes, SYSDATETIMEOFFSET()),
+                                                @QueryStoreCustomTimeStart
+                                                ),
+        @QueryStoreTimeThru datetimeoffset = IIF(
+                                                (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
+                                                SYSDATETIMEOFFSET(),
+                                                @QueryStoreCustomTimeEnd
+                                                );
 
 SELECT TOP (50) q.query_hash,
                 MIN(q.query_id) AS sample_query_id,
@@ -1265,17 +1287,9 @@ SELECT TOP (50) q.query_hash,
 FROM sys.query_store_query AS q
 INNER JOIN sys.query_store_query_text AS qt
 ON q.query_text_id = qt.query_text_id
-WHERE q.last_compile_start_time >= IIF(
-                                      (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
-                                      DATEADD(minute, -@QueryStoreIntervalMinutes, SYSDATETIMEOFFSET()),
-                                      @QueryStoreCustomTimeStart
-                                      )
+WHERE q.last_compile_start_time >= @QueryStoreTimeFrom
       AND
-      q.last_compile_start_time <= IIF(
-                                      (@QueryStoreCustomTimeStart IS NULL OR @QueryStoreCustomTimeEnd IS NULL) AND @QueryStoreIntervalMinutes IS NOT NULL,
-                                      SYSDATETIMEOFFSET(),
-                                      @QueryStoreCustomTimeEnd
-                                      )
+      q.last_compile_start_time <= @QueryStoreTimeThru
 GROUP BY q.query_hash,
          q.object_id
 HAVING SUM(q.count_compiles) > 1
@@ -1295,3 +1309,26 @@ ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = ALL);
 [Plan Caching and Recompilation whitepaper](https://docs.microsoft.com/previous-versions/sql/sql-server-2012/dn148262(v=msdn.10))
 
 [Factors that affect query plan changes](https://docs.microsoft.com/azure/azure-sql/identify-query-performance-issues#factors-that-affect-query-plan-changes)
+
+<hr>
+
+### tip_id: 1440
+
+**Row locks or page locks are disabled for some indexes**. The list of indexes that have row or page locks disabled is provided in the `details` column.
+
+Disabling row or page locks can lead to concurrency problems (blocking and deadlocks), and cause unnecessary CPU and memory utilization. When both row and page locks are disabled, the use of the index in a query will require an object-level lock, blocking other queries from reading or modifying any data in the table.
+
+An index cannot be reorganized when page locks are disabled.
+
+With rare exceptions, both row and page locks should be enabled. The database engine will choose the appropriate lock type automatically to reduce blocking and resource utilization.
+
+```tsql
+-- Enable both row and page locks for an index
+ALTER INDEX [index-name-here] ON [schema-name-here].[table-name-here] SET (ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON);
+```
+
+[ALTER INDEX](https://docs.microsoft.com/sql/t-sql/statements/alter-index-transact-sql)
+
+[Disabling ROW and PAGE Level Locks in SQL Server - blog article by Klaus Aschenbrenner](https://www.sqlpassion.at/archive/2016/10/31/disabling-row-and-page-level-locks-in-sql-server/)
+
+[Why ROWLOCK Hints Can Make Queries Slower and Blocking Worse in SQL Server - blog article by Kendra Little](https://www.littlekendra.com/2016/02/04/why-rowlock-hints-can-make-queries-slower-and-blocking-worse-in-sql-server/)

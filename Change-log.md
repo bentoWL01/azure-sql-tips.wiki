@@ -1,3 +1,14 @@
+[v1.5](../../azure-sql-tips/releases/tag/v1.5)
+
+- Added a tip for disabled row or page locks (1440)
+- Added detail cardinality to output of multiple tips
+- Added index size to output of little used indexes tip (1170)
+- Fixed STRING_AGG overflow in many tables with no indexes tip (1410)
+- Fixed arithmetic overflow in notable network connectivity events tip (1380)
+- Fixed lock blocking tip (1420) to show short wait time correctly
+- Fixed a typo in tip name
+- Fixed queries used in top queries hint (1320) to use parameter sniffing
+
 [v1.4](../../azure-sql-tips/releases/tag/v1.4)
 
 - Fixed btree indexes with GUID columns tip (1100) to include Full-Text, XML, spatial indexes in object size calculation

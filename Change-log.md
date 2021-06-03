@@ -1,3 +1,7 @@
+[v1.6](../../azure-sql-tips/releases/tag/v1.6)
+
+- Added a tip for local storage approaching maximum local storage limit (1450)
+
 [v1.5](../../azure-sql-tips/releases/tag/v1.5)
 
 - Added a tip for disabled row or page locks (1440)

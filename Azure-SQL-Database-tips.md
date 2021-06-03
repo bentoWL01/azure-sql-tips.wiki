@@ -1332,3 +1332,23 @@ ALTER INDEX [index-name-here] ON [schema-name-here].[table-name-here] SET (ALLOW
 [Disabling ROW and PAGE Level Locks in SQL Server - blog article by Klaus Aschenbrenner](https://www.sqlpassion.at/archive/2016/10/31/disabling-row-and-page-level-locks-in-sql-server/)
 
 [Why ROWLOCK Hints Can Make Queries Slower and Blocking Worse in SQL Server - blog article by Kendra Little](https://www.littlekendra.com/2016/02/04/why-rowlock-hints-can-make-queries-slower-and-blocking-worse-in-sql-server/)
+
+<hr>
+
+### tip_id: 1450
+
+**Allocated local storage is close to maximum local storage**. Local storage usage statistics, including storage usage per database, are provided in the `details` column.
+
+This tip appears for databases and elastic pools in the Premium and Business Critical service tiers when their total local storage consumption by data files and transaction log files, including the `tempdb` database, is approaching the [maximum storage limit](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#storage-space-governance).
+
+If local storage consumed by `tempdb` is large, as an emergency measure, you can reset `tempdb` allocated space to its initial small value by failing over the database or elastic pool using PowerShell or REST API. Use [Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover) or [database failover API](https://docs.microsoft.com/rest/api/sql/databases/failover) for single databases, and [Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover) or [elastic pool failover API](https://docs.microsoft.com/rest/api/sql/elasticpools(failover)/failover/) for elastic pools. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or all databases in an elastic pool.
+
+If local storage is consumed by a large transaction log for a user database, you can [shrink](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage#shrinking-transaction-log-file) the transaction log file.
+
+[Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
+
+[Resource limits for elastic pools using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-elastic-pools)
+
+[Manage file space for databases in Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage)
+
+[What happens when database storage limit is reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#storage)

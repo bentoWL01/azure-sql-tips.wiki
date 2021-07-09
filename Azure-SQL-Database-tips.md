@@ -1617,7 +1617,7 @@ A *not trusted* foreign key or check constraint does prevent data modifications 
 If a disabled constraint is enabled, but existing data is not checked for conformance with the constraint, the constraint remains marked as not trusted. Checking existing data for conformance with the constraint as part of enabling the constraint is possible and recommended, but can take substantial time for larger tables.
 
 ```tsql
-Examples of modifying a check constraint. Foreign key constraints behave similarly.
+-- Examples of modifying a check constraint. Foreign key constraints behave similarly.
 
 -- Enable an existing constraint on a table. The constraint remains not trusted.
 ALTER TABLE TableName CHECK CONSTRAINT ConstraintName;

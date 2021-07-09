@@ -1,3 +1,15 @@
+[v1.7](../../azure-sql-tips/releases/tag/v1.7)
+
+- Added a tip for column collation not matching database collation (1460)
+- Added a tip for indexes with excessively large keys (1470)
+- Added a tip for disabled indexes (1480)
+- Added a tip for indexes with low fill factor (1490)
+- Added a tip for non-unique clustered indexes (1500)
+- Added a tip for IDENTITY range near exhaustion (1510)
+- Added a tip for sequence range near exhaustion (1520)
+- Added a tip for disabled or not trusted constraints (1530)
+- Changed to update statistics on Query Store tables to improve performance of top queries tip (1320)
+
 [v1.6](../../azure-sql-tips/releases/tag/v1.6)
 
 - Added a tip for local storage approaching maximum local storage limit (1450)

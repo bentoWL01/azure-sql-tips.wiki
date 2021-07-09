@@ -4,7 +4,7 @@ This wiki page describes [get-sqldb-tips.sql](../../azure-sql-tips), a T-SQL scr
 
 The script works on all Azure SQL Database service tiers, including Basic, Standard, Premium, General Purpose, Business Critical, and Hyperscale. Both single databases and databases in elastic pools are supported.
 
-The script checks over 40 conditions to produce tips. New tips are added based on our customer engagements and community feedback.
+The script checks over 50 conditions to produce tips. New tips are added based on our customer engagements and community feedback.
 
 After reading this wiki page, see [[FAQ]] for answers to common questions. For changes in each release, see [[Change log]].
 
@@ -224,7 +224,7 @@ The sample query below enables RCSI for a database. Note that this command requi
 ALTER DATABASE [database-name] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK AFTER 5 SECONDS;
 ```
 
-[Snapshot isolation in SQL Server](https://docs.microsoft.com/dotnet/framework/data/adonet/sql/snapshot-isolation-in-sql-server)
+[Snapshot isolation](https://docs.microsoft.com/dotnet/framework/data/adonet/sql/snapshot-isolation-in-sql-server)
 
 [SET TRANSACTION ISOLATION LEVEL](https://docs.microsoft.com/sql/t-sql/statements/set-transaction-isolation-level-transact-sql)
 
@@ -301,7 +301,7 @@ ALTER DATABASE CURRENT SET AUTO_SHRINK OFF;
 
 [Considerations for AUTO_SHRINK](https://docs.microsoft.com/troubleshoot/sql/admin/considerations-autogrow-autoshrink#considerations-for-auto_shrink)
 
-[Recommendations and guidelines for setting the AUTO_SHRINK database option in SQL Server](https://support.microsoft.com/help/2160663/)
+[Recommendations and guidelines for setting the AUTO_SHRINK database option](https://support.microsoft.com/help/2160663/)
 
 <hr>
 
@@ -321,7 +321,8 @@ SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        ips.avg_page_space_used_in_percent,
        ips.avg_fragmentation_in_percent,
        ips.page_count,
-       ips.alloc_unit_type_desc
+       ips.alloc_unit_type_desc,
+       ips.ghost_record_count
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
@@ -334,7 +335,7 @@ ORDER BY page_count DESC;
 ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON, RESUMABLE = ON, MAXDOP = 8, FILLFACTOR = 100); 
 ```
 
-[SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
+[Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
 [Indexes](https://docs.microsoft.com/sql/relational-databases/indexes/indexes)
 
@@ -413,7 +414,8 @@ SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        ips.avg_page_space_used_in_percent,
        ips.avg_fragmentation_in_percent,
        ips.page_count,
-       ips.alloc_unit_type_desc
+       ips.alloc_unit_type_desc,
+       ips.ghost_record_count
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
@@ -462,7 +464,8 @@ SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
        ips.avg_page_space_used_in_percent,
        ips.avg_fragmentation_in_percent,
        ips.page_count,
-       ips.alloc_unit_type_desc
+       ips.alloc_unit_type_desc,
+       ips.ghost_record_count
 FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
 INNER JOIN sys.indexes AS i 
 ON ips.object_id = i.object_id
@@ -555,7 +558,7 @@ WHERE ius.database_id = DB_ID()
       o.is_ms_shipped = 0;
 ```
 
-[SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
+[Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
 <hr>
 
@@ -631,7 +634,7 @@ ALTER DATABASE SCOPED CONFIGURATION SET OPTIMIZE_FOR_AD_HOC_WORKLOADS = ON;
 
 For more accurate indexing recommendations based on longer term historical data and including `CREATE INDEX` and `DROP INDEX` statements, see [performance recommendations](https://docs.microsoft.com/azure/azure-sql/database/database-advisor-implement-performance-recommendations) for this database in Azure portal, or use the [Get-AzSqlDatabaseRecommendedAction](https://docs.microsoft.com/powershell/module/az.sql/get-azsqldatabaserecommendedaction) PowerShell cmdlet.
 
-[SQL Server Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
+[Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
 [CREATE INDEX](https://docs.microsoft.com/sql/t-sql/statements/create-index-transact-sql)
 
@@ -1352,3 +1355,282 @@ If local storage is consumed by a large transaction log for a user database, you
 [Manage file space for databases in Azure SQL Database](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage)
 
 [What happens when database storage limit is reached](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#storage)
+
+<hr>
+
+### tip_id: 1460
+
+**Column collation does not match database collation**. The list of objects where column collation does not match the database collation is provided in the `details` column.
+
+A column that does not have a collation explicitly specified inherits the database collation. Referencing columns with different collations in the same expression can result in collation conflict errors. Explicitly using the COLLATE clause to cast one of the conflicting collations to the other collation may be used as a workaround, though this may prevent the use of index seek and result in worse performance than when there is no collation conflict.
+
+Scenarios where individual columns need to use a collation different from the database collation exist, but are infrequent. Unless there is a clear need to customize column collation, omit the COLLATE clause when defining table columns.
+
+```tsql
+-- An example of a collation conflict and a workaround
+
+SELECT DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS DatabaseCollation;
+-- returns SQL_Latin1_General_CP1_CI_AS
+
+CREATE TABLE T1
+(
+String varchar(10) COLLATE Latin1_General_100_BIN2_UTF8 -- a collation different from the database collation is specified
+);
+
+CREATE TABLE T2
+(
+String varchar(10) -- default database collation is used
+);
+
+SELECT 1
+FROM T1
+INNER JOIN T2
+ON T1.String = T2.String
+;
+
+/*
+Fails with:
+
+Msg 468, Level 16, State 9, Line 14
+Cannot resolve the collation conflict between "SQL_Latin1_General_CP1_CI_AS" and "Latin1_General_100_BIN2_UTF8" in the equal to operation.
+*/
+
+SELECT 1
+FROM T1
+INNER JOIN T2
+ON T1.String COLLATE DATABASE_DEFAULT = T2.String -- work around by explicitly casting T1.String to database collation
+;
+```
+
+[COLLATE](https://docs.microsoft.com/sql/t-sql/statements/collations)
+
+[Collation and Unicode support](https://docs.microsoft.com/sql/relational-databases/collations/collation-and-unicode-support)
+
+[Collation Precedence](https://docs.microsoft.com/sql/t-sql/statements/collation-precedence-transact-sql)
+
+[sys.fn_helpcollations](https://docs.microsoft.com/sql/relational-databases/system-functions/sys-fn-helpcollations-transact-sql)
+
+<hr>
+
+### tip_id: 1470
+
+**Indexes with excessively large keys found**. The list of indexes with excessively large index keys is provided in the `details` column.
+
+The database engine limits the length of data in an index key. For clustered indexes, the maximum length of data is 900 bytes, and for nonclustered indexes, it is 1700 bytes. If the key of an index contains variable length columns, then the total of maximum column lengths of index key columns can exceed these values. However, attempts to insert or update a row that would result in exceeding maximum key data length will fail.
+
+It is not recommended, and in most cases unnecessary to create indexes with large index keys. A large clustered index key is also stored in every nonclustered index on the same table, increasing storage size and storage IO. If many columns need to be present in a nonclustered index, use the `INCLUDE` clause.
+
+[Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
+
+[CREATE INDEX](https://docs.microsoft.com/sql/t-sql/statements/create-index-transact-sql)
+
+[Create indexes with included columns](https://docs.microsoft.com/sql/relational-databases/indexes/create-indexes-with-included-columns)
+
+<hr>
+
+### tip_id: 1480
+
+**Disabled indexes found**. The list of disabled indexes is provided in the `details` column.
+
+Disabled indexes consume data and backup storage, but are not used or updated by the database engine. Any primary key or unique constraints dependent on a disabled index are also disabled. If the clustered index is disabled, the table becomes inaccessible.
+
+To re-enable a disabled index, it must be rebuilt. This is similar to recreating the index. For large disabled indexes, index rebuild may consume significant time and resources.
+
+If a disabled index is no longer required, it should be dropped.
+
+```tsql
+-- Rebuild a disabled index
+ALTER INDEX [disabled_index_name] ON [schema_name].[table_name] REBUILD;
+
+-- Drop a disabled index if it exists
+DROP INDEX IF EXISTS [disabled_index_name] ON [schema_name].[table_name];
+```
+
+[ALTER INDEX](https://docs.microsoft.com/sql/t-sql/statements/alter-index-transact-sql)
+
+[DROP INDEX](https://docs.microsoft.com/sql/t-sql/statements/drop-index-transact-sql)
+
+[Disable Indexes and Constraints](https://docs.microsoft.com/sql/relational-databases/indexes/disable-indexes-and-constraints)
+
+<hr>
+
+### tip_id: 1490
+
+**Indexes with low fill factor found**. The list of indexes with low fill factor is provided in the `details` column.
+
+Fill factor is an index property that determines how much free space to leave on a btree index leaf page when adding rows to a page. By default, fill factor is set to 100, which means that pages are filled to capacity. This is the recommended value. Setting fill factor to 100 improves performance by storing more data on each page. This reduces storage IO and increases the amount of data cached in memory.
+
+In some specific scenarios, such as frequently modified indexes with the leading column containing non-sequential GUID values, lowering the fill factor to 70-90% helps reduce the frequency of performance-impacting page splits.
+
+Unless there is a clear need to change the fill factor from the default of 100 (or 0, which is equivalent in this context), rebuild indexes with low fill factor, and set it to 100.
+
+Over time, as rows on a page are updated and deleted, and as pages are split, the percentage of each page used by data (known as page density) can become substantially lower than the fill factor. If page density is low, follow the [index maintenance strategy](https://docs.microsoft.com/sql/relational-databases/indexes/reorganize-and-rebuild-indexes#index-maintenance-strategy) to determine if indexes should be reorganized or rebuilt.
+
+```tsql
+-- Rebuild an index and set fill factor to 100
+ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON, RESUMABLE = ON, MAXDOP = 8, FILLFACTOR = 100);
+
+-- Determine average page density and fragmentation for an index.
+-- Replace [object-id-here] and [index-id-here] placeholders with actual values from the details column, or with NULL/default to see all objects and indexes
+SELECT OBJECT_SCHEMA_NAME(ips.object_id) AS schema_name,
+       OBJECT_NAME(ips.object_id) AS object_name,
+       i.name AS index_name,
+       i.type_desc AS index_type,
+       ips.avg_page_space_used_in_percent,
+       ips.avg_fragmentation_in_percent,
+       ips.page_count,
+       ips.alloc_unit_type_desc,
+       ips.ghost_record_count
+FROM sys.dm_db_index_physical_stats(DB_ID(), [object-id-here], [index-id-here], default, 'SAMPLED') AS ips
+INNER JOIN sys.indexes AS i 
+ON ips.object_id = i.object_id
+   AND
+   ips.index_id = i.index_id
+ORDER BY page_count DESC;
+```
+
+[Fill Factor](https://docs.microsoft.com/sql/relational-databases/indexes/specify-fill-factor-for-an-index)
+
+[Optimize index maintenance to improve query performance and reduce resource consumption](https://docs.microsoft.com/sql/relational-databases/indexes/reorganize-and-rebuild-indexes)
+
+[Pages and Extents Architecture Guide](https://docs.microsoft.com/sql/relational-databases/pages-and-extents-architecture-guide)
+
+[ALTER INDEX](https://docs.microsoft.com/sql/t-sql/statements/alter-index-transact-sql)
+
+<hr>
+
+### tip_id: 1500
+
+**Non-unique clustered indexes found**. The list of non-unique clustered indexes is provided in the `details` column.
+
+For rowstore tables, there are several desired properties to consider when designing the clustered index:
+
+1. *Unique*. If the clustered index is not defined as unique, the database engine will add a hidden "uniqueifier" integer column to the index to make it unique internally. This column adds 4 bytes to the clustered index key (and every nonclustered index key), increasing storage, memory, and IO consumption. When a suitable narrow and static column already exists in the table (i.e. an IDENTITY or sequence-based column), add it to the clustered index key and define the clustered index as unique to avoid the overhead.
+2. *Narrow*. The clustered index key is included in every nonclustered index key on the same table. Making the clustered key narrow reduces storage, memory, and IO consumption.
+3. *Static*. If the clustered index key is updated, every nonclustered index key must be updated as well. Additionally, updating the clustered index key may require the entire row to move to a different page. Choosing static columns for the clustered index key avoids the CPU and IO overhead required to update nonclustered indexes and move rows to other pages when rows are updated.
+4. *Ever-increasing*. If the clustered index key is ever-increasing, rows are always added to new pages at the end of the index. Otherwise, rows are added to pages elsewhere in the index, potentially causing performance-impacting page splits, increasing index fragmentation, and decreasing page density.
+5. *Non-nullable and fixed length*. If nullable or variable length columns are a part of the clustered index key, the database engine must add several bytes to each row to store the nullability and column length data. This adds storage, memory, and IO overhead.
+
+```tsql
+-- An example of recreating the clustered index to make it unique
+
+CREATE TABLE ClusteredIndexExample
+(
+c1 int NOT NULL,
+c2 varchar(10) NOT NULL,
+c3 int NOT NULL IDENTITY,
+INDEX ixClusteredIndexExample1 CLUSTERED (c1) -- a non-unique clustered index
+)
+
+-- Add an IDENTITY column to the clustered index and make it unique
+CREATE UNIQUE CLUSTERED INDEX ixClusteredIndexExample1 ON ClusteredIndexExample (c1, c3) WITH (DROP_EXISTING = ON, ONLINE = ON, RESUMABLE = ON);
+```
+
+[Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
+
+[CREATE INDEX](https://docs.microsoft.com/sql/t-sql/statements/create-index-transact-sql)
+
+<hr>
+
+### tip_id: 1510
+
+**Most of the IDENTITY range is used**. The list of columns that are close to running out of IDENTITY values is provided in the `details` column.
+
+Attempting to insert a row when the new IDENTITY value is outside of the data type range will cause an error. Either change the column data type to support a wider range (for example, from `int` to `bigint`), or use `DBCC CHECKIDENT` to reseed the identity value to start at the beginning of an unused range, e.g. with the minimum negative integer value.
+
+Changing column data type in a large table may consume significant time and resources and block other queries. For larger tables, instead of changing the data type in place using `ALTER TABLE ... ALTER COLUMN`, create a new table with the desired schema, copy data to the new table, drop the original table, and rename the new table and its constraints and indexes to match the names of the original table.
+
+```tsql
+-- An example of changing column data type from int to bigint in place
+
+CREATE TABLE IdentityDataTypeExample
+(
+c1 int NOT NULL IDENTITY,
+c2 varchar(10) NOT NULL
+);
+
+-- Change column data type to bigint while keeping the IDENTITY property
+-- This works if there are no other objects (indexes, constraints) dependent on the column being changed
+-- This can take a long time for larger tables
+ALTER TABLE IdentityDataTypeExample
+ALTER COLUMN c1 bigint NOT NULL WITH (ONLINE = ON);
+
+-- An example of changing an IDENTITY column to use the range of negative integers
+
+CREATE TABLE IdentityRangeExample
+(
+c1 int NOT NULL IDENTITY (1,1),
+c2 varchar(10) NOT NULL
+);
+
+-- reseed IDENTITY to start with the smallest negative integer, while keeping the original increment of 1
+DBCC CHECKIDENT (IdentityRangeExample, RESEED, -2147483648);
+```
+
+[IDENTITY property](https://docs.microsoft.com/sql/t-sql/statements/create-table-transact-sql-identity-property)
+
+[DBCC CHECKIDENT](https://docs.microsoft.com/sql/t-sql/database-console-commands/dbcc-checkident-transact-sql)
+
+[ALTER TABLE](https://docs.microsoft.com/sql/t-sql/statements/alter-table-transact-sql)
+
+<hr>
+
+### tip_id: 1520
+
+**Most of the sequence range is used**. The list of sequences that are close to reaching their maximum or minimum value is provided in the `details` column.
+
+When a sequence reaches its maximum or minimum value, several problems may occur:
+
+1. If the sequence is defined with `NO CYCLE` (default), attempts to get next value from the sequence will fail with an error.
+2. If the sequence is defined with `CYCLE`, it may start generating previously generated numbers. If sequence values are used in a unique column, a constraint violation error will occur.
+3. If the sequence is defined with `CYCLE`, generated numbers may switch from positive to negative, and vice versa. This may be unexpected by the application.
+
+Depending on situation, consider one of the following solutions:
+
+1. If a sequence has been defined with `MINVALUE` and `MAXVALUE` smaller than the full range of the data type, alter these parameters to support a wider range of values.
+2. Drop and recreate the sequence to use a larger data type, e.g. `bigint` instead of `int`. Note that this may also require changing data types of dependent columns.
+3. If a sequence has been defined with `NO CYCLE`, alter it to `CYCLE`. If the starting value of the sequence was in the middle of the range, this will use the remainder of the range that hasn't been used yet.
+4. If the sequence has been defined with the starting value in the middle of the range, alter the starting value to be in the beginning of the range.
+
+Using the last two options may change the sign of the generated values.
+
+[CREATE SEQUENCE](https://docs.microsoft.com/sql/t-sql/statements/create-sequence-transact-sql)
+
+[ALTER SEQUENCE](https://docs.microsoft.com/sql/t-sql/statements/alter-sequence-transact-sql)
+
+[sys.sequences](https://docs.microsoft.com/sql/relational-databases/system-catalog-views/sys-sequences-transact-sql)
+
+[Sequence Numbers](https://docs.microsoft.com/sql/relational-databases/sequence-numbers/sequence-numbers)
+
+[NEXT VALUE FOR](https://docs.microsoft.com/sql/t-sql/functions/next-value-for-transact-sql)
+
+<hr>
+
+### tip_id: 1530
+
+**Disabled or not trusted constraints found**. The list of constraints is provided in the `details` column.
+
+A *disabled* foreign key or check constraint potentially serves as an indication of the database designer's intent, but does not play any other role. Data modifications that would violate the constraint are allowed.
+
+A *not trusted* foreign key or check constraint does prevent data modifications that violate it. However, it does not guarantee that all existing data also satisfies the constraint. For that reason, the database engine does not take advantage of not trusted constraints. This prevents the use of not trusted constraints in query optimization, and may block operations such as partition switching.
+
+If a disabled constraint is enabled, but existing data is not checked for conformance with the constraint, the constraint remains marked as not trusted. Checking existing data for conformance with the constraint as part of enabling the constraint is possible and recommended, but can take substantial time for larger tables.
+
+```tsql
+Examples of modifying a check constraint. Foreign key constraints behave similarly.
+
+-- Enable an existing constraint on a table. The constraint remains not trusted.
+ALTER TABLE TableName CHECK CONSTRAINT ConstraintName;
+
+-- Enable an existing constraint on a table and check existing data for conformance to mark the constraint as trusted.
+ALTER TABLE TableName WITH CHECK CHECK CONSTRAINT ConstraintName;
+
+-- Disable an existing constraint. This also marks it as not trusted until it is re-enabled and existing data is checked.
+ALTER TABLE TableName NOCHECK CONSTRAINT ConstraintName;
+```
+
+[ALTER TABLE](https://docs.microsoft.com/sql/t-sql/statements/alter-table-transact-sql)
+
+[sys.foreign_keys](https://docs.microsoft.com/sql/relational-databases/system-catalog-views/sys-foreign-keys-transact-sql)
+
+[sys.check_constraints](https://docs.microsoft.com/sql/relational-databases/system-catalog-views/sys-check-constraints-transact-sql)

@@ -331,7 +331,6 @@ ON ips.object_id = i.object_id
 ORDER BY page_count DESC;
 
 -- Consider rebuilding an index if its average page density is below 70%
--- set FILLFACTOR to 80 if significant amounts of new data are being added, or if the values in the uniqueidentifier index leading column change frequently
 ALTER INDEX [index_name] ON [schema_name].[table_name] REBUILD WITH (ONLINE = ON, RESUMABLE = ON, MAXDOP = 8, FILLFACTOR = 100); 
 ```
 
@@ -1416,7 +1415,7 @@ ON T1.String COLLATE DATABASE_DEFAULT = T2.String -- work around by explicitly c
 
 **Indexes with excessively large keys found**. The list of indexes with excessively large index keys is provided in the `details` column.
 
-The database engine limits the length of data in an index key. For clustered indexes, the maximum length of data is 900 bytes, and for nonclustered indexes, it is 1700 bytes. If the key of an index contains variable length columns, then the total of maximum column lengths of index key columns can exceed these values. However, attempts to insert or update a row that would result in exceeding maximum key data length will fail.
+The database engine limits the length of data in an index key. For clustered indexes, the maximum length of data is 900 bytes; for nonclustered indexes, it is 1700 bytes. If the key of an index contains variable length columns, then the total of maximum column lengths of index key columns can exceed these values. However, attempts to insert or update a row that would result in exceeding maximum key data length will fail.
 
 It is not recommended, and in most cases unnecessary to create indexes with large index keys. A large clustered index key is also stored in every nonclustered index on the same table, increasing storage size and storage IO. If many columns need to be present in a nonclustered index, use the `INCLUDE` clause.
 
@@ -1462,7 +1461,7 @@ Fill factor is an index property that determines how much free space to leave on
 
 In some specific scenarios, such as frequently modified indexes with the leading column containing non-sequential GUID values, lowering the fill factor to 70-90% helps reduce the frequency of performance-impacting page splits.
 
-Unless there is a clear need to change the fill factor from the default of 100 (or 0, which is equivalent in this context), rebuild indexes with low fill factor, and set it to 100.
+Unless there is a clear need to change the fill factor from the default of 100 (or 0, which is equivalent in this context), rebuild indexes that have low fill factor, setting fill factor to 100.
 
 Over time, as rows on a page are updated and deleted, and as pages are split, the percentage of each page used by data (known as page density) can become substantially lower than the fill factor. If page density is low, follow the [index maintenance strategy](https://docs.microsoft.com/sql/relational-databases/indexes/reorganize-and-rebuild-indexes#index-maintenance-strategy) to determine if indexes should be reorganized or rebuilt.
 
@@ -1505,7 +1504,7 @@ ORDER BY page_count DESC;
 
 For rowstore tables, there are several desired properties to consider when designing the clustered index:
 
-1. *Unique*. If the clustered index is not defined as unique, the database engine will add a hidden "uniqueifier" integer column to the index to make it unique internally. This column adds 4 bytes to the clustered index key (and every nonclustered index key), increasing storage, memory, and IO consumption. When a suitable narrow and static column already exists in the table (i.e. an IDENTITY or sequence-based column), add it to the clustered index key and define the clustered index as unique to avoid the overhead.
+1. *Unique*. If the clustered index is not defined as unique, the database engine will add a hidden "uniqueifier" integer column to the index to make it unique internally. This column adds 4 bytes to the clustered index key (and every nonclustered index key), increasing storage, memory, and IO consumption. When a suitable narrow and static column already exists in the table (i.e. an IDENTITY or sequence-based column), add it to the clustered index key and define the clustered index as unique to avoid this overhead.
 2. *Narrow*. The clustered index key is included in every nonclustered index key on the same table. Making the clustered key narrow reduces storage, memory, and IO consumption.
 3. *Static*. If the clustered index key is updated, every nonclustered index key must be updated as well. Additionally, updating the clustered index key may require the entire row to move to a different page. Choosing static columns for the clustered index key avoids the CPU and IO overhead required to update nonclustered indexes and move rows to other pages when rows are updated.
 4. *Ever-increasing*. If the clustered index key is ever-increasing, rows are always added to new pages at the end of the index. Otherwise, rows are added to pages elsewhere in the index, potentially causing performance-impacting page splits, increasing index fragmentation, and decreasing page density.
@@ -1582,7 +1581,7 @@ DBCC CHECKIDENT (IdentityRangeExample, RESEED, -2147483648);
 When a sequence reaches its maximum or minimum value, several problems may occur:
 
 1. If the sequence is defined with `NO CYCLE` (default), attempts to get next value from the sequence will fail with an error.
-2. If the sequence is defined with `CYCLE`, it may start generating previously generated numbers. If sequence values are used in a unique column, a constraint violation error will occur.
+2. If the sequence is defined with `CYCLE`, it may start generating previously generated numbers. If sequence values are used in a unique column, a constraint violation error may occur.
 3. If the sequence is defined with `CYCLE`, generated numbers may switch from positive to negative, and vice versa. This may be unexpected by the application.
 
 Depending on situation, consider one of the following solutions:

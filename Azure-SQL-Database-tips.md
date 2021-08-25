@@ -65,7 +65,7 @@ The above permissions are sufficient to execute the script on any service tier. 
 
 ### Running with limited permissions
 
-On *single* databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE` and `VIEW DEFINITION` permissions on the database. That can be granted as follows:
+On *single* databases in Standard (S2 and higher), General Purpose, Premium, Business Critical, and Hyperscale service tiers, for nearly all tips it is sufficient to only hold the `VIEW DATABASE STATE`, `VIEW DATABASE PERFORMANCE STATE`, and `VIEW DEFINITION` permissions on the database. That can be granted as follows:
 
 ```tsql
 -- In the master database on an Azure SQL Database logical server  
@@ -73,7 +73,7 @@ CREATE LOGIN tips WITH PASSWORD = 'strong-password-here';
 
 -- In the user database where tips are to be produced, on the same logical server  
 CREATE USER tips FOR LOGIN tips;
-GRANT VIEW DATABASE STATE, VIEW DEFINITION TO tips;
+GRANT VIEW DATABASE STATE, VIEW DATABASE PERFORMANCE STATE, VIEW DEFINITION TO tips;
 ```
 
 Alternatively, using database-scoped authentication, i.e. without creating a server login in the `master` database:
@@ -83,14 +83,14 @@ Alternatively, using database-scoped authentication, i.e. without creating a ser
 
 -- Using SQL authentication
 CREATE USER tips WITH PASSWORD = 'strong-password-here';
-GRANT VIEW DATABASE STATE, VIEW DEFINITION TO tips;
+GRANT VIEW DATABASE STATE, VIEW DATABASE PERFORMANCE STATE, VIEW DEFINITION TO tips;
 
 -- Or, using Azure Active Directory (AAD) authentication
 CREATE USER [aad-principal@example.org] FROM EXTERNAL PROVIDER;
-GRANT VIEW DATABASE STATE, VIEW DEFINITION TO [aad-principal@example.org];
+GRANT VIEW DATABASE STATE, VIEW DATABASE PERFORMANCE STATE, VIEW DEFINITION TO [aad-principal@example.org];
 ```
 
-Note that for Basic, S0, and S1 single databases, and for *any database in an elastic pool*, `VIEW DATABASE STATE` and `VIEW DEFINITION` are sufficient to produce only a few tips, and the recommended permissions described in the previous section should be granted.
+Note that for Basic, S0, and S1 single databases, and for *any database in an elastic pool*, `VIEW DATABASE STATE`, `VIEW DATABASE PERFORMANCE STATE`, and `VIEW DEFINITION` are sufficient to produce only a few tips, and the recommended permissions described in the previous section should be granted.
 
 If tips were skipped because of insufficient permissions, they will be listed in the second result set that describes skipped tips.
 

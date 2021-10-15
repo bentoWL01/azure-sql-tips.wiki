@@ -508,7 +508,7 @@ CPU throttling is common on lower and resource-constrained service objectives, e
 
 ### tip_id: 1165
 
-**Memory grant waits and/or timeouts have recently occurred**. The data in the `details` column notes the number of recent requests for memory grants that had to wait (commonly manifested as `RESOURCE_SEMAPHORE` waits), and the number of such requests that timed out waiting. To find queries that have consumed the most memory in a time interval, review [top queries](#tip_id-1320) ranked high by *maximum query memory used*.
+**Memory grant waits and/or timeouts have recently occurred**. The data in the `details` column notes the number of recent requests for memory grants that had to wait (manifested as `RESOURCE_SEMAPHORE` waits), and the number of such requests that timed out waiting. To find queries that have consumed the most memory in a time interval, review [top queries](#tip_id-1320) ranked high by *maximum query memory used*.
 
 Tune query workload to use smaller memory grants, or reduce the number of queries running concurrently, or scale up to a service objective with more memory.
 
@@ -522,7 +522,7 @@ Tune query workload to use smaller memory grants, or reduce the number of querie
 
 As data changes, indexes must be updated, which requires CPU and IO resources and slows down DML statements. The resource overhead of updating indexes that have few reads may outweigh their benefit, if any. This overhead is particularly noticeable when there are many indexes with low reads in the database, a phenomenon known as "over-indexed" databases.
 
-If the data in `details` is for a sufficiently long period during which all critical workloads have run, drop these indexes. Then, monitor performance to validate that no significant negative impact has occurred. If performance regression is unacceptable, recreate dropped indexes.
+If the data in `details` is for a sufficiently long period during which all critical workloads have run, drop these indexes. Then, monitor performance to validate that no significant negative impact has occurred. If performance regression is unacceptable, recreate some or all of the dropped indexes.
 
 When running query workloads on [readable secondary replicas](https://docs.microsoft.com/azure/azure-sql/database/read-scale-out), use the sample query below to collect index read and write statistics from all replicas and add them up for each index. An index that has low reads on the primary replica may have high reads on readable replicas, and may be required for that reason.
 
@@ -601,7 +601,7 @@ This tip may only appear on the primary replica.
 Additional solutions and workarounds include:
 
 - Using [data compression](https://docs.microsoft.com/sql/relational-databases/data-compression/data-compression) (ROW, PAGE, [columnstore](https://docs.microsoft.com/sql/relational-databases/indexes/columnstore-indexes-overview)) to reduce effective log IO;
-- Loading transient data to be further transformed/aggregated into the `tempdb` database (e.g. using global temporary tables), or into non-durable memory-optimized tables. If using global temporary tables (e.g. `##tablename`), set the `GLOBAL_TEMPORARY_TABLE_AUTO_DROP` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql) to `OFF`, to retain global temporary tables until database engine restarts.
+- Loading transient data to be further transformed/aggregated into the `tempdb` database (e.g. using global temporary tables), or into non-durable memory-optimized tables. If using global temporary tables (e.g. `##tablename`), set the `GLOBAL_TEMPORARY_TABLE_AUTO_DROP` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql) to `OFF`, to retain global temporary tables until database engine restarts, or until they are dropped explicitly.
 
 This tip may only appear on the primary replica.
 
@@ -613,7 +613,7 @@ This tip may only appear on the primary replica.
 
 **A significant part of plan cache is occupied by single-use plans**, which have never been reused by query executions and therefore use memory unnecessarily.
 
-To avoid caching single-use plans for a database and reduce memory consumption, enable the `OPTIMIZE_FOR_AD_HOC_WORKLOADS` database-scoped configuration for each database where single-use plans occupy a large amount of memory, as noted in the `details` column. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
+To avoid caching single-use plans for a database and reduce memory consumption, enable the `OPTIMIZE_FOR_AD_HOC_WORKLOADS` database-scoped configuration for each database where single-use plans occupy a large amount of memory, as noted in the `details` column. Review application code to ensure that all parameter data type declarations match table column data types **exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
 
 ```tsql
 ALTER DATABASE SCOPED CONFIGURATION SET OPTIMIZE_FOR_AD_HOC_WORKLOADS = ON;
@@ -721,11 +721,11 @@ Resource pool defines resource governance limits for an elastic pool.
 
 **Persistent Version Store (PVS) size is large**. PVS size, used and allocated data size, maximum database size, and other relevant information is available in the `details` column.
 
-PVS is a part of the user database, and is used to store row versions when Accelerated Database Recovery (ADR), Read-Committed Snapshot Isolation (RCSI), or Snapshot Isolation (SI) are enabled for the database. Large PVS size is usually caused by long-running active transactions. It may also occur due to a large number of aborted transactions that haven't yet been cleaned up by the PVS cleaner background thread. In extreme cases, a large PVS may cause the database to run out of space until PVS space is cleaned up.
+PVS is a part of the user database. It is used to store row versions when Accelerated Database Recovery (ADR), Read-Committed Snapshot Isolation (RCSI), or Snapshot Isolation (SI) are enabled for the database. Large PVS size is usually caused by long-running active transactions. It may also occur due to a large number of aborted transactions that haven't yet been cleaned up by the PVS cleaner background thread. In extreme cases, a large PVS may cause the database to run out of space until PVS space is cleaned up.
 
 Review application patterns and ad-hoc query patterns to avoid long-running transactions, particularly when [implicit transactions](https://docs.microsoft.com/sql/t-sql/statements/set-implicit-transactions-transact-sql) are used. Make sure to explicitly roll back open transactions after query timeouts and other errors.
 
-If there are any transactions that have been unintentionally left open for a long time and caused PVS to become large, consider [killing](https://docs.microsoft.com/sql/t-sql/language-elements/kill-transact-sql) them to allow PVS cleanup to occur.
+If there are any transactions that have been unintentionally left open for a long time and caused PVS to become large, either commit them, or roll them back. Alternatively, consider [killing](https://docs.microsoft.com/sql/t-sql/language-elements/kill-transact-sql) idle sessions with long-running transactions to allow PVS cleanup to occur.
 
 ```tsql
 -- Transactions sorted by duration
@@ -760,7 +760,7 @@ KILL 4242; -- replace 4242 with the actual session_id value
 
 ### tip_id: 1280
 
-**Paused resumable index maintenance operations found**. Paused resumable index operations will be aborted automatically after a period of time specified by the `PAUSED_RESUMABLE_INDEX_ABORT_DURATION_MINUTES` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql).
+**Paused resumable index maintenance operations found**. The list of paused resumable index operations is included in the `details` column. Paused resumable index operations will be aborted automatically after a period of time specified by the `PAUSED_RESUMABLE_INDEX_ABORT_DURATION_MINUTES` [database-scoped configuration](https://docs.microsoft.com/sql/t-sql/statements/alter-database-scoped-configuration-transact-sql).
 
 Using one of sample queries below, either resume these index operations, or, if not planning to resume, abort them explicitly to avoid unnecessary performance impact on the DML operations changing these indexes between now and the time when auto-abort occurs.
 
@@ -819,11 +819,11 @@ For a recently created geo-replica, the `SEEDING` replication state is expected.
 
 ### tip_id: 1310
 
-**Last partitions are not empty** for some partitioned tables. If the very last partition is not empty, splitting it to create a new partition for new data will be slow and resource-intensive, and will likely block queries accessing the table for the duration of the split operation.
+**Last partitions are not empty** for some partitioned tables. If the very last partition is not empty, splitting it to create a new partition for new data will be slow and resource-intensive, and will block queries accessing the table for the duration of the split operation.
 
 If new partitions are periodically added to accommodate new data, make sure to keep a buffer of *several* empty partitions at the end of the partition list. While a single empty partition is sufficient, multiple empty partitions are preferred. They reduce the risk of data getting into the very last partition because of failure to split the last empty partition on time.
 
-The `details` column provides the list of last several partitions for each table if at least some of them are not empty. If the very last partition (i.e. the partition number equal to the total count of partitions) is empty, act before any data is loaded into this partition to split it and create at least one empty partition at the end of the partition list.
+The `details` column provides the list of last several partitions for each table if at least some of them are not empty. If the very last partition (i.e. the partition number equal to the total count of partitions) is still empty, act before any data is loaded into this partition to split it and create at least one more empty partition at the end of the partition list.
 
 Otherwise, plan and prepare for a time-consuming process of splitting a non-empty partition, to avoid all new data accumulating in the last partition. This may require application downtime.
 
@@ -849,7 +849,7 @@ To help in performance investigations, **top queries** for a time interval are s
 
 For each query, identified by its `query_hash` value, `query_id`, `plan_id`, the number of query executions by execution type (regular, aborted, exception) and weighted wait categories are included in `details`.
 
-Additionally, each query is ranked by its consumption of the following resources:
+Additionally, each query is ranked by its consumption of the following resource types:
 
 - *cpu time*
 - *duration*
@@ -1081,7 +1081,7 @@ To reduce the likelihood of workload-impacting network events, configure the log
 
 ### tip_id: 1390
 
-**High CPU utilization by the database engine instance** has been sustained for a significant period of time, as noted in the `details` column. If the database is in an elastic pool, this refers to cumulative CPU utilization by all databases in the same pool.
+**High CPU utilization by the database engine instance** was sustained for a significant period of time, as noted in the `details` column. If the database is in an elastic pool, this refers to cumulative CPU utilization by all databases in the same pool.
 
 If workload performance has been inadequate during that time, tune query workload to consume less CPU, or scale up to a service objective with more CPU capacity, or both. To find queries that have consumed the most CPU in a time interval, review [top queries](#tip_id-1320) for the database, or for the most utilized databases in an elastic pool, ranked high by *cpu time*.
 
@@ -1156,14 +1156,14 @@ The `details` column includes a list of recent time intervals when one or both o
 - The maximum number of observed blocked tasks during the interval,
 - The total number of lock waits during the interval.
 
-The number of blocked tasks is recorded by the database engine using periodic snapshots every 15-20 seconds. The actual number of blocked tasks between two snapshots may exceed the reported number. If the minimum number of blocked tasks is greater than zero for long time periods of time, it usually indicates workload-impacting long-term blocking.
+The number of blocked tasks is recorded by the database engine using point-in-time snapshots every 15-20 seconds. The actual number of blocked tasks between two snapshots may exceed the reported number. If the minimum number of blocked tasks is greater than zero for long time periods of time, it usually indicates workload-impacting long-term blocking.
 
-Short-lived lock blocking is expected in many MSSQL workloads. It is necessary to guarantee [ACID](https://docs.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide#Basics) properties of transactions. However, unnecessary long-term blocking can reduce workload throughput, and can cause query timeouts and application errors. Common reasons for longer and workload-impacting blocking include:
+Short-lived lock blocking is expected in many MSSQL workloads. Locks are used to guarantee the [ACID](https://docs.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide#Basics) properties of transactions. However, unnecessary long-term blocking can reduce workload throughput, and can cause query timeouts and application errors. Common reasons for longer workload-impacting blocking include:
 
 - Manual (ad-hoc) transactions not committed or rolled back for a long time. This is particularly common when [implicit transactions](https://docs.microsoft.com/sql/t-sql/statements/set-implicit-transactions-transact-sql) are used.
 - Not using the [Read Committed Snapshot Isolation (RCSI)](#tip_id-1060) database option.
 - Using unnecessarily large transactions, i.e. loading or modifying a large dataset in a single transaction instead of breaking it into smaller batches.
-- Not handling query execution timeouts properly in application code. Application code that opens an explicit or implicit transaction and then receives a query timeout error should attempt to immediately roll back the transaction, or set the [`XACT_ABORT`](https://docs.microsoft.com/sql/t-sql/statements/set-xact-abort-transact-sql) to `ON` when opening new connections to the database. Otherwise, a transaction could remain open for a long time until the connection is terminated or reused, holding locks and blocking other sessions.
+- Not handling query execution timeouts properly in application code. Application code that opens an explicit or implicit transaction and then receives a query timeout error should attempt to immediately roll back the transaction, or set the [`XACT_ABORT`](https://docs.microsoft.com/sql/t-sql/statements/set-xact-abort-transact-sql) option to `ON` when opening new connections to the database. Otherwise, a transaction could remain open for a long time until the connection is terminated or reused, holding locks and blocking other sessions.
 - Poorly written queries or suboptimal query plans causing DML (`INSERT`, `UPDATE`, `DELETE`, `MERGE`) statements to execute for a long time while holding locks.
 - Long-running DDL operations such as offline index rebuilds or schema changes executed concurrently with other query workloads.
 - Unnecessarily mixing DML and DDL statements in the same transaction.
@@ -1222,7 +1222,7 @@ At times, query plans need to be recompiled to ensure query correctness or impro
 
 If many query compilations occur continuously, it may be caused by one of the following:
 
-- Using literal values instead of query parameters in queries, for example `WHERE name = 'thing'` instead of `WHERE name = @parameter`. The database engine may automatically parameterize some queries, i.e. replace literal values with parameters, to enable plan reuse. This is known as [simple parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#SimpleParam). You can switch from simple parameterization (default) to [forced parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#ForcedParam) to make automatic parameterization more aggressive, though this may cause less optimal query plans. While automatic parameterization (either simple or forced) helps reduce compilations, explicit parameterization is the preferred way to achieve that.
+- Using literal values instead of query parameters in queries, for example `WHERE name = 'thing'` instead of `WHERE name = @parameter`. The database engine may automatically parameterize some queries, i.e. replace literal values with parameters, to enable plan reuse. This is known as [simple parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#SimpleParam). You can switch from simple parameterization (default) to [forced parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#ForcedParam) to make automatic parameterization more aggressive, though this may result in less optimal query plans. While automatic parameterization (either simple or forced) helps reduce compilations, explicit parameterization is the preferred way to achieve that.
 
 ```tsql
 -- Enable forced parameterization for a database
@@ -1232,7 +1232,7 @@ ALTER DATABASE CURRENT SET PARAMETERIZATION FORCED;
 ALTER DATABASE CURRENT SET PARAMETERIZATION SIMPLE;
 ```
 
-- Not declaring parameter data types to fully match the data type of the corresponding column in the database. The database engine may not always reuse a plan when there is a mismatch in parameter data types, even if the SQL text of the query is the same. In that case a new plan is compliled and cached. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
+- Not declaring a parameter data type to fully and exactly match the data type of the corresponding column in the database. The database engine may not always reuse a plan when there is a mismatch in parameter data type, even if the SQL text of the query is the same. In that case a new plan is compliled and cached. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
 
 For example, using SqlClient in C#:
 
@@ -1251,8 +1251,8 @@ parameter.Scale = 4;
 
 It is normal and expected to see a high number of compilations or recompilations, and a temporary increase in resource usage, for a short time in the following cases:
 
-- After a database or an elastic pool has been restarted (failed over) and before plans for the repeating queries in the workload have been cached,
-- When plan cache has been flushed, for example because of memory pressure, or with an explicit command,
+- After a database or an elastic pool has been restarted (failed over) and before plans for repeating queries in the workload have been cached,
+- After plan cache has been flushed, for example because of memory pressure, or with an explicit command,
 - When a new query workload starts running, for example after releasing a new version of the application.
 
 The following query returns top queries compiled in a time interval, ordered by compilation CPU cost.
@@ -1304,6 +1304,9 @@ Note that if Query Store query capture mode is not `ALL`, the query above may no
 ```tsql
 -- Set query capture mode to ALL for troubleshooting purposes
 ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = ALL);
+
+-- Reset query capture mode to the default AUTO setting
+ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = AUTO);
 ```
 
 [Execution Plan Caching and Reuse](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#execution-plan-caching-and-reuse)
@@ -1339,13 +1342,13 @@ ALTER INDEX [index-name-here] ON [schema-name-here].[table-name-here] SET (ALLOW
 
 ### tip_id: 1450
 
-**Allocated local storage is close to maximum local storage**. Local storage usage statistics, including storage usage per database, are provided in the `details` column.
+**Allocated local storage is close to maximum local storage**. Local storage usage details are provided in the `details` column.
 
 This tip appears for databases and elastic pools in the Premium and Business Critical service tiers when their total local storage consumption by data files and transaction log files, including the `tempdb` database, is approaching the [maximum storage limit](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-logical-server#storage-space-governance).
 
 If local storage consumed by `tempdb` is large, as an emergency measure, you can reset `tempdb` allocated space to its initial small value by failing over the database or elastic pool using PowerShell or REST API. Use [Invoke-AzSqlDatabaseFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqldatabasefailover) or [database failover API](https://docs.microsoft.com/rest/api/sql/databases/failover) for single databases, and [Invoke-AzSqlElasticPoolFailover](https://docs.microsoft.com/powershell/module/az.sql/invoke-azsqlelasticpoolfailover) or [elastic pool failover API](https://docs.microsoft.com/rest/api/sql/elasticpools(failover)/failover/) for elastic pools. A failover will abort any running queries, terminate connections, and cause a short period of unavailability for the database or all databases in an elastic pool.
 
-If local storage is consumed by a large transaction log for a user database, you can [shrink](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage#shrinking-transaction-log-file) the transaction log file.
+If local storage is consumed by a large transaction log for a user database, you can [shrink](https://docs.microsoft.com/azure/azure-sql/database/file-space-manage#shrinking-transaction-log-file) the transaction log file, or wait for the periodic automatic shrink to occur.
 
 [Resource limits for single databases using the vCore purchasing model](https://docs.microsoft.com/azure/azure-sql/database/resource-limits-vcore-single-databases)
 
@@ -1359,11 +1362,11 @@ If local storage is consumed by a large transaction log for a user database, you
 
 ### tip_id: 1460
 
-**Column collation does not match database collation**. The list of objects where column collation does not match the database collation is provided in the `details` column.
+**Column collation does not match database collation**. The list of objects where column collation does not match database collation is provided in the `details` column.
 
 A column that does not have a collation explicitly specified inherits the database collation. Referencing columns with different collations in the same expression can result in collation conflict errors. Explicitly using the COLLATE clause to cast one of the conflicting collations to the other collation may be used as a workaround, though this may prevent the use of index seek and result in worse performance than when there is no collation conflict.
 
-Scenarios where individual columns need to use a collation different from the database collation exist, but are infrequent. Unless there is a clear need to customize column collation, omit the COLLATE clause when defining table columns.
+Scenarios where individual columns need to use a collation different from the database collation are infrequent. Unless there is a clear need to customize column collation, omit the COLLATE clause when defining table columns.
 
 ```tsql
 -- An example of a collation conflict and a workaround
@@ -1413,11 +1416,11 @@ ON T1.String COLLATE DATABASE_DEFAULT = T2.String -- work around by explicitly c
 
 ### tip_id: 1470
 
-**Indexes with excessively large keys found**. The list of indexes with excessively large index keys is provided in the `details` column.
+**Indexes with excessively large keys found**. The list of indexes with excessively large keys is provided in the `details` column.
 
-The database engine limits the length of data in an index key. For clustered indexes, the maximum length of data is 900 bytes; for nonclustered indexes, it is 1700 bytes. If the key of an index contains variable length columns, then the total of maximum column lengths of index key columns can exceed these values. However, attempts to insert or update a row that would result in exceeding maximum key data length will fail.
+The database engine has a limit on the maximum length of data in an index key. For clustered indexes, the limit is 900 bytes; for nonclustered indexes, it is 1700 bytes. If the key of an index contains variable length columns, then the total of maximum column lengths of index key columns can exceed these values. However, attempts to insert or update a row that would result in exceeding the limits will fail.
 
-It is not recommended, and in most cases unnecessary to create indexes with large index keys. A large clustered index key is also stored in every nonclustered index on the same table, increasing storage size and storage IO. If many columns need to be present in a nonclustered index, use the `INCLUDE` clause.
+It is not recommended, and in most cases unnecessary to create indexes with large index keys. This is particularly relevant for the clustered index key, which is also stored in every nonclustered index on the same table, increasing storage size and storage IO. If many columns need to be present in a nonclustered index, use the `INCLUDE` clause.
 
 [Index Architecture and Design Guide](https://docs.microsoft.com/sql/relational-databases/sql-server-index-design-guide)
 
@@ -1459,11 +1462,11 @@ DROP INDEX IF EXISTS [disabled_index_name] ON [schema_name].[table_name];
 
 Fill factor is an index property that determines how much free space to leave on a btree index leaf page when adding rows to a page. By default, fill factor is set to 100, which means that pages are filled to capacity. This is the recommended value. Setting fill factor to 100 improves performance by storing more data on each page. This reduces storage IO and increases the amount of data cached in memory.
 
-In some specific scenarios, such as frequently modified indexes with the leading column containing non-sequential GUID values, lowering the fill factor to 70-90% helps reduce the frequency of performance-impacting page splits.
+In certain specific scenarios, such as frequently modified indexes with the leading column containing non-sequential GUID values, lowering the fill factor to 70-90% helps reduce the frequency of performance-impacting page splits.
 
-Unless there is a clear need to change the fill factor from the default of 100 (or 0, which is equivalent in this context), rebuild indexes that have low fill factor, setting fill factor to 100.
+Unless there is a clear need to change the fill factor from the default of 100 (or 0, which is equivalent to 100 in this context), rebuild indexes that have low fill factor, setting fill factor to 100.
 
-Over time, as rows on a page are updated and deleted, and as pages are split, the percentage of each page used by data (known as page density) can become substantially lower than the fill factor. If page density is low, follow the [index maintenance strategy](https://docs.microsoft.com/sql/relational-databases/indexes/reorganize-and-rebuild-indexes#index-maintenance-strategy) to determine if indexes should be reorganized or rebuilt.
+Over time, as rows on a page are updated and deleted, and as pages are split, the percentage of each page used by data (known as page density) may become substantially lower than the fill factor. If page density is low, follow the [index maintenance strategy](https://docs.microsoft.com/sql/relational-databases/indexes/reorganize-and-rebuild-indexes#index-maintenance-strategy) to determine if indexes should be reorganized or rebuilt.
 
 ```tsql
 -- Rebuild an index and set fill factor to 100
@@ -1581,7 +1584,7 @@ DBCC CHECKIDENT (IdentityRangeExample, RESEED, -2147483648);
 When a sequence reaches its maximum or minimum value, several problems may occur:
 
 1. If the sequence is defined with `NO CYCLE` (default), attempts to get next value from the sequence will fail with an error.
-2. If the sequence is defined with `CYCLE`, it may start generating previously generated numbers. If sequence values are used in a unique column, a constraint violation error may occur.
+2. If the sequence is defined with `CYCLE`, it may start generating previously generated numbers. If sequence values are used in a column with a primary key or unique constraint, a constraint violation error may occur.
 3. If the sequence is defined with `CYCLE`, generated numbers may switch from positive to negative, and vice versa. This may be unexpected by the application.
 
 Depending on situation, consider one of the following solutions:

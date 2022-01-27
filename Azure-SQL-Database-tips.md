@@ -1636,3 +1636,28 @@ ALTER TABLE TableName NOCHECK CONSTRAINT ConstraintName;
 [sys.foreign_keys](https://docs.microsoft.com/sql/relational-databases/system-catalog-views/sys-foreign-keys-transact-sql)
 
 [sys.check_constraints](https://docs.microsoft.com/sql/relational-databases/system-catalog-views/sys-check-constraints-transact-sql)
+
+<hr>
+
+### tip_id: 1540
+
+**Page compression is ineffective for some indexes**. The list of indexes and partitions where some page compression attempts consumed CPU but did not result in any compression is provided in the `details` column.
+
+For a table or index with page compression enabled, the database engine attempts to compress any added or modified page. These attempts consume CPU. However, if the achieved compression ratio is less than 20%, the page is stored with row compression only. This tip outputs a list of partition ranges in each index where the ratio of successful page compression attempts to all page compression attempts is below a threshold.
+
+To reduce unnecessary CPU utilization, consider changing page compression to row compression for such indexes.
+
+```tsql
+-- Rebuild an index and use ROW compression
+ALTER INDEX ix_table1_2 ON dbo.table1 REBUILD WITH (ONLINE=ON, RESUMABLE=ON, DATA_COMPRESSION=ROW);
+```
+
+Additional analysis and testing based on information in provided links may be required to select data compression types optimally. Any data compression requires additional CPU processing, thus testing is particularly important when low query latency must be maintained in transactional workloads.
+
+This tip may only appear on the primary replica.
+
+[Data Compression](https://docs.microsoft.com/sql/relational-databases/data-compression/data-compression)
+
+[Data Compression: Strategy, Capacity Planning and Best Practices](https://docs.microsoft.com/previous-versions/sql/sql-server-2008/dd894051(v=sql.100))
+
+[The Curious Case of… tracking page compression success rates, a blog article by Paul Randal](https://www.sqlskills.com/blogs/paul/the-curious-case-of-tracking-page-compression-success-rates/)

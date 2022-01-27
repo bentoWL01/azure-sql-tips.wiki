@@ -1,3 +1,8 @@
+[v1.8](../../azure-sql-tips/releases/tag/v1.8)
+
+- Fixed two tips to skip memory-optimized tables as not relevant in the context
+- Added a tip for inefficient page compression (1540)
+
 [v1.7](../../azure-sql-tips/releases/tag/v1.7)
 
 - Added a tip for column collation not matching database collation (1460)

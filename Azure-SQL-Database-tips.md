@@ -563,7 +563,9 @@ WHERE ius.database_id = DB_ID()
 
 ### tip_id: 1180
 
-**ROW or PAGE data compression opportunities found**. The `details` column contains a list of partition ranges for each object and index where data compression may be beneficial, based on recent workload sampling and heuristics. The current and suggested new data compression types are shown. The list is sorted with the largest objects first. To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
+**ROW or PAGE data compression opportunities found**. The `details` column contains a list of partition ranges for each object and index where data compression may be beneficial, based on recent workload sampling and heuristics. The current and suggested new data compression types are shown. The list is sorted with the largest objects first, letting you focus on compressing them first to maximize space and memory savings. The impact of compressing smaller objects is proportionally smaller. However, consider future growth when deciding what to compress. It is easier to compress a table while it is small than do it once it has become large.
+
+To improve tip accuracy, obtain this result while a representative workload is running, or shortly thereafter.
 
 In the following example of data in the `details` column, the suggested data compression is `ROW` for the first 5 partitions, and `PAGE` for the last 5 partitions of the clustered index in the `usertable` table. The total size of all partitions in each range, and a breakdown of that size by storage type are included. Note that row overflow and LOB storage is not compressible.
 

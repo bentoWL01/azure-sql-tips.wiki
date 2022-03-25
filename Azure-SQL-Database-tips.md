@@ -53,13 +53,13 @@ Here is a code sample to grant the necessary and sufficient access to execute th
 -- In the master database on an Azure SQL Database logical server  
 CREATE LOGIN tips WITH PASSWORD = 'strong-password-here';
 ALTER SERVER ROLE [##MS_ServerStateReader##] ADD MEMBER tips;
- 
+ALTER SERVER ROLE [##MS_DefinitionReader##] ADD MEMBER tips;
+
 -- In the user database where tips are to be produced, on the same logical server  
 CREATE USER tips FOR LOGIN tips;
-GRANT VIEW DEFINITION TO tips;
 ```
 
-This code grants permissions equivalent to a union of `VIEW SERVER STATE` and `VIEW DEFINITION`, which is required to query system metadata views used in the script. The `##MS_ServerStateReader##` server role does not grant any additional permissions, specifically no permissions to modify database schema or to read data.
+This code grants permissions equivalent to a union of `VIEW SERVER STATE` and `VIEW DEFINITION`, which is required to query system metadata views used in the script. The `##MS_ServerStateReader##` and `##MS_DefinitionReader##` server roles do not grant any additional permissions, specifically no permissions to modify database schema or to read data.
 
 The above permissions are sufficient to execute the script on any service tier. This is the **recommended** way to run the script because it ensures that all potential tips are evaluated.
 

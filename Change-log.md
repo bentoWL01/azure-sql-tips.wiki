@@ -1,3 +1,9 @@
+[v1.9](../../azure-sql-tips/releases/tag/v1.9)
+
+- Changed the output of data compression candidates tip (1180) to include the index rebuild statement for implementing compression
+- Changed the output of top queries tip (1320) to include script execution timestamp
+- Fixed the CCI candidates tip (1290) to correctly filter out smaller tables
+
 [v1.8](../../azure-sql-tips/releases/tag/v1.8)
 
 - Fixed two tips to skip memory-optimized tables as not relevant in the context

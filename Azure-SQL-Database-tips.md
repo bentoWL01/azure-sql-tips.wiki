@@ -1216,15 +1216,15 @@ ALTER TABLE [table-name] SET (LOCK_ESCALATION = DISABLE);
 
 ### tip_id: 1430
 
-**The number of recent query compilations is high**. This tip appears when a significant portion of recent query requests were compiled or recompiled to create a query execution plan, instead of reusing an existing plan from plan cache. The list of time intervals with a high number of compilations is included in the `details` column.
+**The number of recent query optimizations is high**. This tip appears when a significant portion of recent query requests required the query optimizer to create a new execution plan, instead of reusing an existing plan from plan cache. The list of time intervals with a high number of query plan optimizations is included in the `details` column.
 
-Query compilation requires CPU and memory and delays query execution. If a plan for a query is already cached, resource utilization increase and execution delay is usually avoided by reusing the plan.
+Query plan optimization requires CPU and memory and delays query execution. If a plan for a query is already cached, resource utilization increase and execution delay is usually avoided by reusing the plan.
 
-At times, query plans need to be recompiled to ensure query correctness or improve performance by compiling a more optimal plan. At steady state, these recompilations are infrequent and are unlikely to produce this tip.
+At times, query plans need to be recompiled to ensure query correctness or improve performance by creating a more optimal plan. At steady state, such recompilations and optimizations are infrequent and are unlikely to produce this tip.
 
-If many query compilations occur continuously, it may be caused by one of the following:
+If many query optimizations occur continuously, it may be caused by one of the following:
 
-- Using literal values instead of query parameters in queries, for example `WHERE name = 'thing'` instead of `WHERE name = @parameter`. The database engine may automatically parameterize some queries, i.e. replace literal values with parameters, to enable plan reuse. This is known as [simple parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#SimpleParam). You can switch from simple parameterization (default) to [forced parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#ForcedParam) to make automatic parameterization more aggressive, though this may result in less optimal query plans. While automatic parameterization (either simple or forced) helps reduce compilations, explicit parameterization is the preferred way to achieve that.
+- Using literal values instead of query parameters in queries, for example `WHERE name = 'thing'` instead of `WHERE name = @parameter`. The database engine may automatically parameterize some queries, i.e. replace literal values with parameters, to enable plan reuse. This is known as [simple parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#SimpleParam). You can switch from simple parameterization (default) to [forced parameterization](https://docs.microsoft.com/sql/relational-databases/query-processing-architecture-guide#ForcedParam) to make automatic parameterization more aggressive, though this may result in less optimal query plans. While automatic parameterization (either simple or forced) helps reduce optimizations, explicit parameterization is the preferred way to achieve that.
 
 ```tsql
 -- Enable forced parameterization for a database
@@ -1234,7 +1234,7 @@ ALTER DATABASE CURRENT SET PARAMETERIZATION FORCED;
 ALTER DATABASE CURRENT SET PARAMETERIZATION SIMPLE;
 ```
 
-- Not declaring a parameter data type to fully and exactly match the data type of the corresponding column in the database. The database engine may not always reuse a plan when there is a mismatch in parameter data type, even if the SQL text of the query is the same. In that case a new plan is compliled and cached. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
+- Not declaring a parameter data type to fully and exactly match the data type of the corresponding column in the database. The database engine may not always reuse a plan when there is a mismatch in parameter data type, even if the SQL text of the query is the same. In that case, a new plan is created and cached. Review application code to ensure that all parameter data type declarations **match table column data types exactly**, including size, precision, and scale of the column, and are **not** derived from each value assigned to the parameter.
 
 For example, using SqlClient in C#:
 
@@ -1301,7 +1301,7 @@ ORDER BY total_compilation_cpu_time DESC
 OPTION (RECOMPILE);
 ```
 
-Note that if Query Store query capture mode is not `ALL`, the query above may not return all queries that have contributed to a high number of compilations.
+Note that if Query Store query capture mode is not `ALL`, the query above may not return all queries that have contributed to a high number of optimizations.
 
 ```tsql
 -- Set query capture mode to ALL for troubleshooting purposes
@@ -1316,6 +1316,8 @@ ALTER DATABASE CURRENT SET QUERY_STORE (QUERY_CAPTURE_MODE = AUTO);
 [Plan Caching and Recompilation whitepaper](https://docs.microsoft.com/previous-versions/sql/sql-server-2012/dn148262(v=msdn.10))
 
 [Factors that affect query plan changes](https://docs.microsoft.com/azure/azure-sql/identify-query-performance-issues#factors-that-affect-query-plan-changes)
+
+[SQL Compilations/sec is not what you think it is - blog article by Fabiano Amorim](https://www.red-gate.com/simple-talk/databases/sql-server/performance-sql-server/sql-compilations-sec-is-not-what-you-think-it-is/)
 
 <hr>
 

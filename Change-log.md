@@ -1,3 +1,9 @@
+[v1.10](../../azure-sql-tips/releases/tag/v1.10)
+
+- Fixed the high query optimizations tip (1430) to correctly refer to query optimizations rather than query compilations
+- Fixed sequence near exhaustion tip (1520) to consider remaining contiguous range rather than full sequence range
+- Improved output for 1510 and 1520 to include remaining contiguous range of identity/sequence numbers
+
 [v1.9](../../azure-sql-tips/releases/tag/v1.9)
 
 - Changed the output of data compression candidates tip (1180) to include the index rebuild statement for implementing compression
